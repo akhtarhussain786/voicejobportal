@@ -27,10 +27,10 @@ if (!$user || $user['role'] !== 'seeker') {
 $profile = SeekerProfile::findByUserId($userId);
 $applications = Application::listBySeeker($userId);
 
-$config = require dirname(__DIR__, 2) . '/config/config.php';
+$config = require dirname(__DIR__) . '/config/config.php';
 $photoUrl = null;
 if (!empty($profile['photo'])) {
-    $photoUrl = rtrim($config['app']['url'], '/') . '/uploads/seekers/' . $profile['photo'];
+    $photoUrl = rtrim($config['app']['url'] ?? '', '/') . '/uploads/seekers/' . $profile['photo'];
 }
 
 require_once __DIR__ . '/includes/header.php';
