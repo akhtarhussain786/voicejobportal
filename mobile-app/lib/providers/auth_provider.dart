@@ -16,12 +16,26 @@ class AuthProvider extends ChangeNotifier {
   SeekerProfileModel? _currentProfile;
   String? _pendingMobile;
 
+  // Role the user is signing in as ('seeker' | 'recruiter').
+  String _selectedRole = 'seeker';
+
   AuthStatus get status => _status;
   String? get errorMessage => _errorMessage;
   UserModel? get currentUser => _currentUser;
   SeekerProfileModel? get currentProfile => _currentProfile;
   String? get pendingMobile => _pendingMobile;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
+
+  String get selectedRole => _selectedRole;
+  set selectedRole(String role) {
+    _selectedRole = role;
+    notifyListeners();
+  }
+
+  // Effective role: the signed-in user's role once authenticated, else the
+  // role chosen on the login screen.
+  String get role => _currentUser?.role ?? _selectedRole;
+  bool get isRecruiter => role == 'recruiter';
 
   AuthProvider() {
     _checkInitialAuth();
@@ -32,17 +46,20 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.authenticated;
       _currentUser = StorageService.getUser();
       _currentProfile = StorageService.getProfile();
+      _selectedRole = StorageService.getRole();
       notifyListeners();
 
-      // Refresh fresh profile from API in background
-      try {
-        final profile = await _apiService.getProfile();
-        if (profile != null) {
-          _currentProfile = profile;
-          await StorageService.saveProfile(profile);
-          notifyListeners();
-        }
-      } catch (_) {}
+      // Refresh fresh seeker profile from API in background (seekers only)
+      if (!isRecruiter) {
+        try {
+          final profile = await _apiService.getProfile();
+          if (profile != null) {
+            _currentProfile = profile;
+            await StorageService.saveProfile(profile);
+            notifyListeners();
+          }
+        } catch (_) {}
+      }
     } else {
       _status = AuthStatus.unauthenticated;
       notifyListeners();
@@ -57,7 +74,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await _apiService.sendOtp(mobile);
+      final res = await _apiService.sendOtp(mobile, role: _selectedRole);
       if (res['status'] == 'success') {
         _status = AuthStatus.unauthenticated;
         notifyListeners();
@@ -90,7 +107,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await _apiService.verifyOtp(_pendingMobile!, otp);
+      final res =
+          await _apiService.verifyOtp(_pendingMobile!, otp, role: _selectedRole);
       if (res['status'] == 'success' && res['data'] != null) {
         final token = res['data']['token'];
         final userJson = res['data']['user'];
@@ -99,12 +117,17 @@ class AuthProvider extends ChangeNotifier {
         if (userJson != null) {
           _currentUser = UserModel.fromJson(userJson);
           await StorageService.saveUser(_currentUser!);
+          _selectedRole = _currentUser!.role;
         }
+        await StorageService.saveRole(_selectedRole);
 
-        // Fetch seeker profile
-        _currentProfile = await _apiService.getProfile();
-        if (_currentProfile != null) {
-          await StorageService.saveProfile(_currentProfile!);
+        // Seekers get their profile pre-fetched for onboarding routing.
+        // Recruiters load their profile/dashboard inside the recruiter area.
+        if (!isRecruiter) {
+          _currentProfile = await _apiService.getProfile();
+          if (_currentProfile != null) {
+            await StorageService.saveProfile(_currentProfile!);
+          }
         }
 
         _status = AuthStatus.authenticated;

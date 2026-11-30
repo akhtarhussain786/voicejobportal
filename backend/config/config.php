@@ -71,11 +71,17 @@ if (!function_exists('env')) {
     }
 }
 
+// Production hard-guards: in production, debug output and OTP dev-mode are
+// forced OFF regardless of the .env values, so a stale flag can never expose
+// error traces or turn the OTP check into a constant "123456" bypass.
+$appEnv = (string)env('APP_ENV', 'development');
+$isProduction = in_array(strtolower($appEnv), ['production', 'prod'], true);
+
 return [
     'app' => [
         'name' => (string)env('APP_NAME', 'Voice Job Portal'),
-        'env' => (string)env('APP_ENV', 'development'),
-        'debug' => (bool)env('APP_DEBUG', true),
+        'env' => $appEnv,
+        'debug' => !$isProduction && (bool)env('APP_DEBUG', true),
         'url' => rtrim((string)env('APP_URL', 'http://localhost/backend'), '/'),
         'base_path' => (string)env('API_BASE_PATH', '/backend/api/v1'),
         'upload_dir' => dirname(__DIR__) . '/' . trim((string)env('UPLOAD_SEEKER_DIR', 'uploads/seekers/'), '/'),
@@ -109,7 +115,7 @@ return [
     ],
 
     'otp' => [
-        'dev_mode' => (bool)env('OTP_DEV_MODE', true),
+        'dev_mode' => !$isProduction && (bool)env('OTP_DEV_MODE', true),
         'mock_value' => (string)env('OTP_MOCK_VALUE', '123456'),
         'expiry_minutes' => (int)env('OTP_EXPIRY_MINUTES', 10),
         'rate_limit_max' => (int)env('OTP_RATE_LIMIT_MAX_ATTEMPTS', 5),

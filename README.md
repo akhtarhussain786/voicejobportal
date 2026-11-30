@@ -201,7 +201,9 @@ The recruiter panel operates under `/backend/recruiter/` on top of the shared ba
 
 ## 🗄️ Database Architecture (`schema.sql` & `seed.sql`)
 
-### Tables (12 Total)
+### Tables (14 Total)
+> In addition to the 12 below, the schema also defines **`admin_permissions`** (per-admin RBAC grants) and **`system_settings`** (dynamic feature policies such as `job_approval_required`).
+
 1. **`users`**: `id`, `mobile` (unique), `role` (`seeker`, `recruiter`, `admin`, `subadmin`), `status` (`active`, `inactive`, `suspended`, `pending`), timestamps.
 2. **`seeker_profiles`**: `user_id` (FK), `name`, `age`, `gender`, `mobile`, `city`, `district`, `skill`, `experience_years`, `prev_employer`, `expected_salary`, `preferred_location`, `availability`, `education`, `has_vehicle_tools`, `photo`, timestamps.
 3. **`recruiter_profiles`**: `user_id` (FK), `company`, `contact_person`, `mobile`, `email`, `id_proof`, `approval_status`, timestamps.
@@ -309,7 +311,12 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
    # Stage 3: Recruiter Panel & Multi-Tenancy (16 tests)
    php backend/tests/run_recruiter_tests.php
+
+   # Stage 4: Recruiter REST API for the mobile app (19 tests)
+   php backend/tests/run_recruiter_api_tests.php
    ```
+
+   > **Security note:** `backend/.env` is **git-ignored** and must be created from `backend/.env.example`. Set a unique 64-char `JWT_SECRET` and keep `APP_ENV=production` in production — the config layer force-disables `APP_DEBUG` and `OTP_DEV_MODE` whenever `APP_ENV=production`, so the mock-OTP (`123456`) login path can never be active on a live site.
 
 ---
 
@@ -340,6 +347,17 @@ All responses adhere to the standard JSON envelope:
 | `GET` | `/categories` | Public | List 15 active job categories |
 | `GET` | `/cities` | Public | List 20 Bihar cities and districts |
 | `POST` | `/device/fcm-token` | Optional Bearer | Register FCM push notification token |
+| `GET` | `/recruiter/profile` | Bearer (Recruiter, approved) | Authenticated recruiter's company profile |
+| `GET` | `/recruiter/dashboard` | Bearer (Recruiter, approved) | Job stats + hiring pipeline + applicants per job |
+| `GET` | `/recruiter/jobs` | Bearer (Recruiter, approved) | Recruiter's own jobs (optional `?status=`) |
+| `POST` | `/recruiter/jobs` | Bearer (Recruiter, approved) | Create a job (honours admin approval policy) |
+| `PUT` | `/recruiter/jobs/{id}` | Bearer (Recruiter, approved) | Edit own job |
+| `POST` | `/recruiter/jobs/{id}/status` | Bearer (Recruiter, approved) | Pause / resume / close own job |
+| `DELETE` | `/recruiter/jobs/{id}` | Bearer (Recruiter, approved) | Delete own job |
+| `GET` | `/recruiter/applicants` | Bearer (Recruiter, approved) | Applicants to own jobs (filterable) |
+| `POST` | `/recruiter/applications/{id}/status` | Bearer (Recruiter, approved) | Shortlist / hire / reject an applicant |
+
+> **Recruiter mobile app:** these endpoints power the recruiter role in the Flutter app. A recruiter signs in by choosing **"भर्ती करनी है / Recruiter"** on the login screen; new recruiters start as `pending` and are held on an approval screen until an admin approves them in the Admin Panel. All job/applicant endpoints are strictly scoped to the signed-in recruiter.
 
 ---
 

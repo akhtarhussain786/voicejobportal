@@ -133,6 +133,8 @@ class AuthController {
 
         // Generate JWT Bearer Token
         $token = JWTHandler::generateUserToken((int)$user['id'], (string)$user['mobile'], (string)$user['role']);
+        $config = require dirname(__DIR__) . '/config/config.php';
+        $expiresIn = (int)($config['jwt']['expiry'] ?? 604800);
 
         // Reset Rate Limiter for this mobile
         $rateLimiter = new RateLimiter();
@@ -144,7 +146,7 @@ class AuthController {
         Response::success([
             'token'       => $token,
             'token_type'  => 'Bearer',
-            'expires_in'  => 604800,
+            'expires_in'  => $expiresIn,
             'is_new_user' => $isNewUser,
             'user'        => [
                 'id'         => (int)$user['id'],

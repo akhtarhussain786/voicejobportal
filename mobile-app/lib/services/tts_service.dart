@@ -42,7 +42,9 @@ class TtsService {
 
   /// Speak Hindi or English text aloud
   Future<void> speak(String text, {Function()? onComplete}) async {
-    await stop();
+    if (_isSpeaking) {
+      await stop();
+    }
     onSpeakingDone = onComplete;
     _isSpeaking = true;
     await _flutterTts.speak(text);
@@ -50,8 +52,11 @@ class TtsService {
 
   /// Stop ongoing speech playback
   Future<void> stop() async {
-    _isSpeaking = false;
-    await _flutterTts.stop();
+    onSpeakingDone = null;
+    if (_isSpeaking) {
+      _isSpeaking = false;
+      await _flutterTts.stop();
+    }
   }
 
   /// Pause ongoing speech

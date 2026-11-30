@@ -30,6 +30,10 @@ Thumbs.db
 *.swp
 *.bak
 
+# Environment secrets (never commit real .env; ship .env.example only)
+backend/.env
+.env
+
 # Logs
 *.log
 backend/uploads/logs/*

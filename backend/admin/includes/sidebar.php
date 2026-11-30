@@ -126,3 +126,4 @@ $currentFile = basename($_SERVER['PHP_SELF']);
     </ul>
 </div>
 <!-- /#sidebar-wrapper -->
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>

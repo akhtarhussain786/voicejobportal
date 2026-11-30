@@ -50,6 +50,11 @@ class _VoiceConfirmationDialogState extends State<VoiceConfirmationDialog> {
     setState(() => _isListening = true);
 
     await _stt.listen(
+      listenDuration: const Duration(seconds: 5),
+      pauseFor: const Duration(milliseconds: 800),
+      stopEarlyWhen: (words) =>
+          HindiNumberConverter.isAffirmative(words) ||
+          HindiNumberConverter.isNegative(words),
       onResult: (words, isFinal) {
         if (!mounted) return;
         setState(() => _spokenFeedback = words);
@@ -61,6 +66,11 @@ class _VoiceConfirmationDialogState extends State<VoiceConfirmationDialog> {
           } else if (HindiNumberConverter.isNegative(words)) {
             widget.onCancel();
           }
+        }
+      },
+      onDoneWithoutResult: () {
+        if (mounted) {
+          setState(() => _isListening = false);
         }
       },
     );

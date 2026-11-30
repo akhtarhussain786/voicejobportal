@@ -7,6 +7,7 @@ import '../../services/stt_service.dart';
 import '../../services/tts_service.dart';
 import '../home/home_screen.dart';
 import '../onboarding/voice_onboarding_screen.dart';
+import '../recruiter/recruiter_home_screen.dart';
 
 class OtpScreen extends StatefulWidget {
   final String mobile;
@@ -28,19 +29,36 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   void initState() {
     super.initState();
+    _stt.init();
     _speakPrompt();
   }
 
   void _speakPrompt() async {
-    await Future.delayed(const Duration(milliseconds: 400));
-    _tts.speak('कृपया 6 अंकों का सत्यापन ओटीपी दर्ज करें।');
+    await Future.delayed(const Duration(milliseconds: 150));
+    if (mounted) {
+      _tts.speak('कृपया 6 अंकों का सत्यापन ओटीपी दर्ज करें।');
+    }
   }
 
   void _listenForOtp() async {
+    if (_isListening) {
+      await _stt.finishNow();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
     setState(() => _isListening = true);
 
     await _stt.listen(
+      listenDuration: const Duration(seconds: 6),
+      pauseFor: const Duration(milliseconds: 900),
+      stopEarlyWhen: (words) {
+        final d = HindiNumberConverter.convertDevanagariDigits(words)
+            .replaceAll(RegExp(r'\D'), '');
+        return d.length >= 6;
+      },
       onResult: (words, isFinal) {
+        if (!mounted) return;
         String digits = HindiNumberConverter.convertDevanagariDigits(words);
         digits = digits.replaceAll(RegExp(r'\D'), '');
 
@@ -55,6 +73,9 @@ class _OtpScreenState extends State<OtpScreen> {
             _verify();
           }
         }
+      },
+      onDoneWithoutResult: () {
+        if (mounted) setState(() => _isListening = false);
       },
     );
   }
@@ -75,6 +96,14 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() => _isLoading = false);
 
     if (success && mounted) {
+      if (auth.isRecruiter) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const RecruiterHomeScreen()),
+          (route) => false,
+        );
+        return;
+      }
       final profile = auth.currentProfile;
       if (profile == null || (profile.name == null || profile.name!.isEmpty)) {
         Navigator.pushAndRemoveUntil(
@@ -111,8 +140,9 @@ class _OtpScreenState extends State<OtpScreen> {
       appBar: AppBar(
         title: const Text('ओटीपी सत्यापन'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
         child: Column(
           children: [
             const SizedBox(height: 20),
@@ -201,6 +231,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   : const Text('सत्यापित करें और आगे बढ़ें'),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -37,8 +37,9 @@ class JobDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('नौकरी का विवरण'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -142,6 +143,7 @@ class JobDetailScreen extends StatelessWidget {
             const SizedBox(height: 80),
           ],
         ),
+        ),
       ),
       bottomSheet: Container(
         padding: const EdgeInsets.all(16),
@@ -151,13 +153,16 @@ class JobDetailScreen extends StatelessWidget {
             BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, -4)),
           ],
         ),
-        child: ElevatedButton.icon(
-          onPressed: () => _apply(context),
-          icon: const Icon(Icons.check_circle_outline_rounded, size: 24),
-          label: const Text('आवेदन करें (बोलें या दबाएँ)'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.primary,
-            minimumSize: const Size.fromHeight(56),
+        child: SafeArea(
+          top: false,
+          child: ElevatedButton.icon(
+            onPressed: () => _apply(context),
+            icon: const Icon(Icons.check_circle_outline_rounded, size: 24),
+            label: const Text('आवेदन करें (बोलें या दबाएँ)'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              minimumSize: const Size.fromHeight(56),
+            ),
           ),
         ),
       ),

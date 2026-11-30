@@ -10,6 +10,7 @@ class StorageService {
   static const String _keyLocale = 'app_locale';
   static const String _keyVoiceSpeed = 'voice_speech_rate';
   static const String _keyServerUrl = 'custom_server_url';
+  static const String _keyRole = 'auth_role';
 
   static SharedPreferences? _prefs;
 
@@ -36,6 +37,18 @@ class StorageService {
     await init();
     await _prefs!.remove(_keyToken);
     await _prefs!.remove(_keyUser);
+    await _prefs!.remove(_keyProfile);
+    await _prefs!.remove(_keyRole);
+  }
+
+  // Role Management ('seeker' | 'recruiter')
+  static Future<void> saveRole(String role) async {
+    await init();
+    await _prefs!.setString(_keyRole, role);
+  }
+
+  static String getRole() {
+    return _prefs?.getString(_keyRole) ?? 'seeker';
   }
 
   // User & Profile
@@ -79,14 +92,14 @@ class StorageService {
     return _prefs?.getString(_keyLocale) ?? 'hi';
   }
 
-  // Voice Rate (Default: 0.48 for calm, clear Hindi articulation)
+  // Voice Rate (Default: 0.55 for brisk, clear Hindi articulation)
   static Future<void> saveVoiceSpeed(double rate) async {
     await init();
     await _prefs!.setDouble(_keyVoiceSpeed, rate);
   }
 
   static double getVoiceSpeed() {
-    return _prefs?.getDouble(_keyVoiceSpeed) ?? 0.48;
+    return _prefs?.getDouble(_keyVoiceSpeed) ?? 0.55;
   }
 
   // Server URL Management

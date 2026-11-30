@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class ApiConstants {
   // Configurable base URL:
   // - With 'adb reverse tcp:8000 tcp:8000', http://127.0.0.1:8000/api/v1 connects directly via USB!
@@ -21,6 +19,16 @@ class ApiConstants {
   static const String jobs = '/jobs';
   static String jobDetail(int id) => '/jobs/$id';
   static String applyJob(int id) => '/jobs/$id/apply';
+
+  // Recruiter endpoints
+  static const String recruiterProfile = '/recruiter/profile';
+  static const String recruiterDashboard = '/recruiter/dashboard';
+  static const String recruiterJobs = '/recruiter/jobs';
+  static String recruiterJob(int id) => '/recruiter/jobs/$id';
+  static String recruiterJobStatus(int id) => '/recruiter/jobs/$id/status';
+  static const String recruiterApplicants = '/recruiter/applicants';
+  static String recruiterApplicationStatus(int id) =>
+      '/recruiter/applications/$id/status';
 
   // Meta endpoints
   static const String categories = '/categories';

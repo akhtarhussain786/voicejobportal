@@ -101,20 +101,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .login-body {
             padding: 2rem;
         }
+        .form-control { border-radius: 0.6rem; }
         .form-control:focus {
-            border-color: #2563eb;
-            box-shadow: 0 0 0 0.25rem rgba(37, 99, 235, 0.15);
+            border-color: #6366f1;
+            box-shadow: 0 0 0 0.25rem rgba(99, 102, 241, 0.18);
         }
         .btn-primary {
-            background-color: #2563eb;
-            border-color: #2563eb;
-            padding: 0.75rem;
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            border: none;
+            padding: 0.8rem;
             font-weight: 600;
+            border-radius: 0.6rem;
+            box-shadow: 0 8px 18px -6px rgba(79, 70, 229, 0.5);
         }
         .btn-primary:hover {
-            background-color: #1d4ed8;
-            border-color: #1d4ed8;
+            background: linear-gradient(135deg, #4338ca, #4f46e5);
         }
+        .login-header .bg-primary {
+            background: linear-gradient(135deg, #4f46e5, #818cf8) !important;
+            box-shadow: 0 8px 18px -6px rgba(79, 70, 229, 0.6);
+        }
+        .text-primary { color: #4f46e5 !important; }
         .demo-box {
             background-color: #f1f5f9;
             border: 1px dashed #cbd5e1;

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/locale_provider.dart';
 import '../../services/storage_service.dart';
 import '../../services/tts_service.dart';
 import '../../widgets/speaker_button.dart';
@@ -17,8 +16,9 @@ class ProfileScreen extends StatelessWidget {
     final auth = Provider.of<AuthProvider>(context);
     final profile = auth.currentProfile;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
       child: Column(
         children: [
           // Candidate Avatar & Name Card
@@ -181,6 +181,7 @@ class ProfileScreen extends StatelessWidget {
 
           const SizedBox(height: 30),
         ],
+      ),
       ),
     );
   }

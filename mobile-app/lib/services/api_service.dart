@@ -4,6 +4,7 @@ import '../models/application_model.dart';
 import '../models/category_model.dart';
 import '../models/city_model.dart';
 import '../models/job_model.dart';
+import '../models/recruiter_models.dart';
 import '../models/seeker_profile_model.dart';
 import 'storage_service.dart';
 
@@ -52,20 +53,22 @@ class ApiService {
     StorageService.saveServerUrl(url);
   }
 
-  // 1. Send OTP
-  Future<Map<String, dynamic>> sendOtp(String mobile) async {
+  // 1. Send OTP (role: 'seeker' or 'recruiter')
+  Future<Map<String, dynamic>> sendOtp(String mobile,
+      {String role = 'seeker'}) async {
     final response = await _dio.post(
       ApiConstants.sendOtp,
-      data: {'mobile': mobile, 'role': 'seeker'},
+      data: {'mobile': mobile, 'role': role},
     );
     return response.data;
   }
 
   // 2. Verify OTP
-  Future<Map<String, dynamic>> verifyOtp(String mobile, String otp) async {
+  Future<Map<String, dynamic>> verifyOtp(String mobile, String otp,
+      {String role = 'seeker'}) async {
     final response = await _dio.post(
       ApiConstants.verifyOtp,
-      data: {'mobile': mobile, 'otp': otp, 'role': 'seeker'},
+      data: {'mobile': mobile, 'otp': otp, 'role': role},
     );
     return response.data;
   }
@@ -168,5 +171,93 @@ class ApiService {
       return list.map((c) => CityModel.fromJson(c)).toList();
     }
     return [];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recruiter endpoints
+  // ---------------------------------------------------------------------------
+
+  Future<RecruiterProfileModel?> getRecruiterProfile() async {
+    final response = await _dio.get(ApiConstants.recruiterProfile);
+    if (response.data['status'] == 'success' && response.data['data'] != null) {
+      return RecruiterProfileModel.fromJson(response.data['data']);
+    }
+    return null;
+  }
+
+  Future<RecruiterDashboardStats?> getRecruiterDashboard() async {
+    final response = await _dio.get(ApiConstants.recruiterDashboard);
+    if (response.data['status'] == 'success' && response.data['data'] != null) {
+      return RecruiterDashboardStats.fromJson(response.data['data']);
+    }
+    return null;
+  }
+
+  Future<List<RecruiterJobModel>> getRecruiterJobs({String? status}) async {
+    final response = await _dio.get(
+      ApiConstants.recruiterJobs,
+      queryParameters: (status != null && status.isNotEmpty)
+          ? {'status': status}
+          : null,
+    );
+    if (response.data['status'] == 'success' && response.data['data'] != null) {
+      final items = response.data['data']['items'] as List<dynamic>? ?? [];
+      return items.map((j) => RecruiterJobModel.fromJson(j)).toList();
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> createRecruiterJob(
+      Map<String, dynamic> data) async {
+    final response = await _dio.post(ApiConstants.recruiterJobs, data: data);
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> updateRecruiterJob(
+      int id, Map<String, dynamic> data) async {
+    final response = await _dio.put(ApiConstants.recruiterJob(id), data: data);
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> setRecruiterJobStatus(
+      int id, String status) async {
+    final response = await _dio.post(
+      ApiConstants.recruiterJobStatus(id),
+      data: {'status': status},
+    );
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> deleteRecruiterJob(int id) async {
+    final response = await _dio.delete(ApiConstants.recruiterJob(id));
+    return response.data;
+  }
+
+  Future<List<ApplicantModel>> getRecruiterApplicants({
+    int? jobId,
+    String? status,
+  }) async {
+    final query = <String, dynamic>{};
+    if (jobId != null) query['job_id'] = jobId;
+    if (status != null && status.isNotEmpty) query['status'] = status;
+
+    final response = await _dio.get(
+      ApiConstants.recruiterApplicants,
+      queryParameters: query.isEmpty ? null : query,
+    );
+    if (response.data['status'] == 'success' && response.data['data'] != null) {
+      final items = response.data['data']['items'] as List<dynamic>? ?? [];
+      return items.map((a) => ApplicantModel.fromJson(a)).toList();
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> setApplicantStatus(
+      int applicationId, String status) async {
+    final response = await _dio.post(
+      ApiConstants.recruiterApplicationStatus(applicationId),
+      data: {'status': status},
+    );
+    return response.data;
   }
 }
