@@ -8,19 +8,26 @@ import '../models/seeker_profile_model.dart';
 import 'storage_service.dart';
 
 class ApiService {
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: ApiConstants.baseUrl,
-      connectTimeout: ApiConstants.connectTimeout,
-      receiveTimeout: ApiConstants.receiveTimeout,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-    ),
-  );
+  late final Dio _dio;
 
   ApiService() {
+    final customUrl = StorageService.getServerUrl();
+    if (customUrl != null && customUrl.isNotEmpty) {
+      ApiConstants.baseUrl = customUrl;
+    }
+
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: ApiConstants.baseUrl,
+        connectTimeout: ApiConstants.connectTimeout,
+        receiveTimeout: ApiConstants.receiveTimeout,
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+      ),
+    );
+
     // Interceptor to automatically attach JWT Bearer token
     _dio.interceptors.add(
       InterceptorsWrapper(
@@ -42,6 +49,7 @@ class ApiService {
   void setBaseUrl(String url) {
     _dio.options.baseUrl = url;
     ApiConstants.baseUrl = url;
+    StorageService.saveServerUrl(url);
   }
 
   // 1. Send OTP

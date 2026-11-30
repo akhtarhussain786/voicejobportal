@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/api_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/hindi_number_converter.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/stt_service.dart';
 import '../../services/tts_service.dart';
 import 'otp_screen.dart';
@@ -88,6 +90,67 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _showServerDialog() {
+    final controller = TextEditingController(text: ApiConstants.baseUrl);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('सर्वर सेटिंग (API URL)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'यदि फोन USB से जुड़ा है तो USB (127.0.0.1) चुनें। यदि Wi-Fi पर हैं तो Wi-Fi IP चुनें:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: 'Server Base URL',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                ActionChip(
+                  label: const Text('USB (127.0.0.1)'),
+                  onPressed: () => controller.text = 'http://127.0.0.1:8000/api/v1',
+                ),
+                ActionChip(
+                  label: const Text('Wi-Fi (192.168.31.120)'),
+                  onPressed: () => controller.text = 'http://192.168.31.120:8000/api/v1',
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('रद्द करें'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final newUrl = controller.text.trim();
+              if (newUrl.isNotEmpty) {
+                ApiService().setBaseUrl(newUrl);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('सर्वर URL सेट किया गया: $newUrl')),
+                );
+              }
+            },
+            child: const Text('सेव करें'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _mobileController.dispose();
@@ -102,6 +165,13 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('साइन इन / लॉगिन'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'सर्वर सेटिंग',
+            onPressed: _showServerDialog,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),

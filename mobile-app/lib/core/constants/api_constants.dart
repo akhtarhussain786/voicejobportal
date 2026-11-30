@@ -2,13 +2,11 @@ import 'package:flutter/foundation.dart';
 
 class ApiConstants {
   // Configurable base URL:
+  // - With 'adb reverse tcp:8000 tcp:8000', http://127.0.0.1:8000/api/v1 connects directly via USB!
+  // - Over local Wi-Fi: http://192.168.31.120:8000/api/v1
   // - Web (Chrome preview): http://127.0.0.1:8000/api/v1
-  // - Android Emulator: http://10.0.2.2:8000/api/v1
-  // - Physical Android device: change to LAN IP e.g. http://192.168.1.10:8000/api/v1
   // - cPanel Shared Hosting: https://yourdomain.com/backend/api/v1
-  static String baseUrl = kIsWeb
-      ? 'http://127.0.0.1:8000/api/v1'
-      : 'http://10.0.2.2:8000/api/v1';
+  static String baseUrl = 'http://127.0.0.1:8000/api/v1';
 
   // Auth endpoints
   static const String sendOtp = '/auth/send-otp';

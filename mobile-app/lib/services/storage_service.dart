@@ -9,6 +9,7 @@ class StorageService {
   static const String _keyProfile = 'seeker_profile_data';
   static const String _keyLocale = 'app_locale';
   static const String _keyVoiceSpeed = 'voice_speech_rate';
+  static const String _keyServerUrl = 'custom_server_url';
 
   static SharedPreferences? _prefs;
 
@@ -86,5 +87,15 @@ class StorageService {
 
   static double getVoiceSpeed() {
     return _prefs?.getDouble(_keyVoiceSpeed) ?? 0.48;
+  }
+
+  // Server URL Management
+  static Future<void> saveServerUrl(String url) async {
+    await init();
+    await _prefs!.setString(_keyServerUrl, url);
+  }
+
+  static String? getServerUrl() {
+    return _prefs?.getString(_keyServerUrl);
   }
 }
