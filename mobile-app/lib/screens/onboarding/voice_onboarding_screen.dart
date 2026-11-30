@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../widgets/speaker_button.dart';
 import '../../widgets/voice_mic_button.dart';
@@ -36,48 +35,51 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                onboarding.currentQuestion['labelHi'],
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                onboarding.currentQuestion['questionHi'],
-                style: const TextStyle(fontSize: 16, color: AppTheme.textMuted),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _manualTextController,
-                autofocus: true,
-                style: const TextStyle(fontSize: 18),
-                decoration: InputDecoration(
-                  hintText: onboarding.currentQuestion['hintHi'],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 24,
+              right: 24,
+              top: 24,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  onboarding.currentQuestion['labelHi'],
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () {
-                  final text = _manualTextController.text.trim();
-                  if (text.isNotEmpty) {
-                    Navigator.pop(ctx);
-                    onboarding.submitManualAnswer(text);
-                  }
-                },
-                child: const Text('जवाब सुरक्षित करें'),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  onboarding.currentQuestion['questionHi'],
+                  style: const TextStyle(fontSize: 16, color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _manualTextController,
+                  autofocus: true,
+                  style: const TextStyle(fontSize: 18),
+                  decoration: InputDecoration(
+                    hintText: onboarding.currentQuestion['hintHi'],
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () {
+                    final text = _manualTextController.text.trim();
+                    if (text.isNotEmpty) {
+                      Navigator.pop(ctx);
+                      onboarding.submitManualAnswer(text);
+                    }
+                  },
+                  child: const Text('जवाब सुरक्षित करें'),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -278,7 +280,7 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
                 size: 96,
                 onTap: () {
                   if (onboarding.state == OnboardingStepState.listeningAnswer) {
-                    onboarding.askCurrentQuestion();
+                    onboarding.finishListeningNowOrRetry();
                   } else {
                     onboarding.listenForAnswer();
                   }
@@ -289,7 +291,9 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
 
               Text(
                 onboarding.state == OnboardingStepState.listeningAnswer
-                    ? 'सुन रहे हैं... बोलिए'
+                    ? (onboarding.currentSpokenText.trim().isNotEmpty
+                        ? 'जवाब भेजने के लिए माइक दबाएँ'
+                        : 'सुन रहे हैं... बोलिए')
                     : 'बोलने के लिए माइक दबाएँ',
                 style: const TextStyle(fontSize: 15, color: AppTheme.textMuted),
               ),

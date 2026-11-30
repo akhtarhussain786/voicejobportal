@@ -14,13 +14,23 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Sidebar Toggle
+        // Sidebar Toggle (with mobile backdrop)
         const sidebarToggle = document.getElementById('sidebarToggle');
+        const sidebarWrapper = document.getElementById('sidebar-wrapper');
+        const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+        function toggleSidebar(show) {
+            const open = show ?? !sidebarWrapper.classList.contains('toggled');
+            sidebarWrapper.classList.toggle('toggled', open);
+            if (sidebarBackdrop) sidebarBackdrop.classList.toggle('show', open && window.innerWidth < 992);
+        }
         if (sidebarToggle) {
             sidebarToggle.addEventListener('click', function (e) {
                 e.preventDefault();
-                document.getElementById('sidebar-wrapper').classList.toggle('toggled');
+                toggleSidebar();
             });
+        }
+        if (sidebarBackdrop) {
+            sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
         }
 
         // Auto-initialize standard DataTables

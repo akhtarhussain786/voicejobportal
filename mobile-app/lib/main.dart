@@ -5,6 +5,7 @@ import 'providers/auth_provider.dart';
 import 'providers/job_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/onboarding_provider.dart';
+import 'providers/recruiter_provider.dart';
 import 'screens/splash_screen.dart';
 import 'services/storage_service.dart';
 import 'services/tts_service.dart';
@@ -23,6 +24,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => OnboardingProvider()),
         ChangeNotifierProvider(create: (_) => JobProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider(create: (_) => RecruiterProvider()),
       ],
       child: const VoiceJobApp(),
     ),

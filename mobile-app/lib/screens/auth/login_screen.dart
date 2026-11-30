@@ -23,23 +23,46 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isListening = false;
   bool _isLoading = false;
+  String _role = 'seeker';
 
   @override
   void initState() {
     super.initState();
+    _stt.init();
+    _role = context.read<AuthProvider>().selectedRole;
     _speakGreeting();
   }
 
+  void _selectRole(String role) {
+    setState(() => _role = role);
+    context.read<AuthProvider>().selectedRole = role;
+  }
+
+  Color get _accent =>
+      _role == 'recruiter' ? AppTheme.recruiter : AppTheme.primary;
+
   void _speakGreeting() async {
-    await Future.delayed(const Duration(milliseconds: 500));
-    _tts.speak('नमस्ते! कृपया अपना 10 अंकों का मोबाइल नंबर बोलें या लिखें।');
+    await Future.delayed(const Duration(milliseconds: 150));
+    if (mounted) {
+      _tts.speak('नमस्ते! कृपया अपना 10 अंकों का मोबाइल नंबर बोलें या लिखें।');
+    }
   }
 
   void _listenForMobile() async {
+    if (_isListening) {
+      await _stt.finishNow();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
     setState(() => _isListening = true);
 
     await _stt.listen(
+      listenDuration: const Duration(seconds: 8),
+      pauseFor: const Duration(milliseconds: 1000),
+      stopEarlyWhen: (words) => HindiNumberConverter.extractMobile(words) != null,
       onResult: (words, isFinal) {
+        if (!mounted) return;
         final mobile = HindiNumberConverter.extractMobile(words);
         if (mobile != null) {
           _mobileController.text = mobile;
@@ -58,6 +81,9 @@ class _LoginScreenState extends State<LoginScreen> {
             _submit();
           }
         }
+      },
+      onDoneWithoutResult: () {
+        if (mounted) setState(() => _isListening = false);
       },
     );
   }
@@ -173,22 +199,50 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            // Role selector: Job Seeker vs Recruiter
+            Row(
+              children: [
+                Expanded(
+                  child: _RoleOption(
+                    icon: Icons.person_search_rounded,
+                    titleHi: 'नौकरी चाहिए',
+                    titleEn: 'Job Seeker',
+                    color: AppTheme.primary,
+                    selected: _role == 'seeker',
+                    onTap: () => _selectRole('seeker'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _RoleOption(
+                    icon: Icons.business_center_rounded,
+                    titleHi: 'भर्ती करनी है',
+                    titleEn: 'Recruiter',
+                    color: AppTheme.recruiter,
+                    selected: _role == 'recruiter',
+                    onTap: () => _selectRole('recruiter'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.1),
+                color: _accent.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.phone_android_rounded,
                 size: 54,
-                color: AppTheme.primary,
+                color: _accent,
               ),
             ),
             const SizedBox(height: 20),
@@ -287,11 +341,71 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppTheme.border),
               ),
-              child: const Text(
-                'डेमो परीक्षण के लिए: किसी भी 10 अंकों का नंबर डालें (जैसे 9123456780)। ओटीपी: 123456',
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              child: Text(
+                _role == 'recruiter'
+                    ? 'भर्ती के लिए: 9876543210 डालें, ओटीपी 123456। नया नंबर डालने पर खाता एडमिन स्वीकृति के बाद चालू होगा।'
+                    : 'डेमो परीक्षण के लिए: किसी भी 10 अंकों का नंबर डालें (जैसे 9123456780)। ओटीपी: 123456',
+                style: const TextStyle(fontSize: 13, color: AppTheme.textMuted),
                 textAlign: TextAlign.center,
               ),
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A large, tappable role-selection card for the login screen.
+class _RoleOption extends StatelessWidget {
+  final IconData icon;
+  final String titleHi;
+  final String titleEn;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RoleOption({
+    required this.icon,
+    required this.titleHi,
+    required this.titleEn,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected ? color.withOpacity(0.10) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? color : AppTheme.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 30, color: selected ? color : AppTheme.textMuted),
+            const SizedBox(height: 8),
+            Text(
+              titleHi,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: selected ? color : AppTheme.textDark,
+              ),
+            ),
+            Text(
+              titleEn,
+              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
             ),
           ],
         ),

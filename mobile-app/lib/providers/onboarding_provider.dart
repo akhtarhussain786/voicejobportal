@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/constants/app_strings.dart';
 import '../core/utils/hindi_number_converter.dart';
@@ -28,6 +29,7 @@ class OnboardingProvider extends ChangeNotifier {
   int _retryCount = 0;
   double _soundLevel = 0.0;
   bool _isAutoFlowActive = false;
+  Timer? _silenceTimer;
 
   final Map<String, dynamic> _answers = {};
 
@@ -43,12 +45,21 @@ class OnboardingProvider extends ChangeNotifier {
   Map<String, dynamic> get currentQuestion =>
       AppStrings.onboardingQuestions[_currentQuestionIndex];
 
+  void _cancelSilenceTimer() {
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+  }
+
   /// Start the voice onboarding sequence
   Future<void> startVoiceOnboarding() async {
+    _cancelSilenceTimer();
     _currentQuestionIndex = 0;
     _answers.clear();
     _isAutoFlowActive = true;
     _retryCount = 0;
+
+    // Pre-warm STT while welcome greeting plays
+    _stt.init();
 
     // Speak welcome greeting first
     _state = OnboardingStepState.speakingQuestion;
@@ -67,6 +78,9 @@ class OnboardingProvider extends ChangeNotifier {
   /// Speak the current question via TTS
   Future<void> askCurrentQuestion() async {
     if (!_isAutoFlowActive) return;
+
+    _cancelSilenceTimer();
+    await _stt.stop();
 
     _state = OnboardingStepState.speakingQuestion;
     _currentSpokenText = '';
@@ -88,16 +102,34 @@ class OnboardingProvider extends ChangeNotifier {
   Future<void> listenForAnswer() async {
     if (!_isAutoFlowActive) return;
 
+    _cancelSilenceTimer();
     _state = OnboardingStepState.listeningAnswer;
     _currentSpokenText = '';
     notifyListeners();
 
+    const listenWindow = Duration(seconds: 7);
+
+    // Fallback timer in case platform recognizer stalls without status callback
+    _silenceTimer = Timer(listenWindow + const Duration(milliseconds: 600), () {
+      if (_isAutoFlowActive &&
+          _state == OnboardingStepState.listeningAnswer &&
+          _currentSpokenText.trim().isEmpty) {
+        handleSilenceRetry();
+      }
+    });
+
     await _stt.listen(
+      listenDuration: listenWindow,
+      pauseFor: const Duration(milliseconds: 1100),
       onResult: (words, isFinal) {
         _currentSpokenText = words;
+        if (words.trim().isNotEmpty) {
+          _cancelSilenceTimer();
+        }
         notifyListeners();
 
         if (isFinal && words.trim().isNotEmpty) {
+          _cancelSilenceTimer();
           _pendingAnswer = words.trim();
           confirmSpokenAnswer(_pendingAnswer);
         }
@@ -106,19 +138,31 @@ class OnboardingProvider extends ChangeNotifier {
         _soundLevel = level;
         notifyListeners();
       },
+      onDoneWithoutResult: () {
+        _cancelSilenceTimer();
+        if (_isAutoFlowActive &&
+            _state == OnboardingStepState.listeningAnswer &&
+            _currentSpokenText.trim().isEmpty) {
+          handleSilenceRetry();
+        }
+      },
     );
+  }
 
-    // If after listening duration nothing was heard, handle retry
-    Future.delayed(const Duration(seconds: 11), () {
-      if (_state == OnboardingStepState.listeningAnswer &&
-          _currentSpokenText.trim().isEmpty) {
-        handleSilenceRetry();
-      }
-    });
+  /// Immediately submit current partial speech when user taps mic, or retry listening
+  Future<void> finishListeningNowOrRetry() async {
+    _cancelSilenceTimer();
+    if (_currentSpokenText.trim().isNotEmpty) {
+      await _stt.finishNow();
+    } else {
+      await _stt.stop();
+      await listenForAnswer();
+    }
   }
 
   /// App repeats: "आपने कहा: X, क्या यह सही है? बोलें 'हाँ' या 'नहीं'"
   Future<void> confirmSpokenAnswer(String rawAnswer) async {
+    _cancelSilenceTimer();
     _state = OnboardingStepState.confirmingAnswer;
     notifyListeners();
 
@@ -126,37 +170,61 @@ class OnboardingProvider extends ChangeNotifier {
     await _tts.speak(
       prompt,
       onComplete: () {
-        listenForConfirmation();
+        if (_isAutoFlowActive) {
+          listenForConfirmation();
+        }
       },
     );
   }
 
   /// Listen for "हाँ" or "नहीं"
   Future<void> listenForConfirmation() async {
+    if (!_isAutoFlowActive) return;
+
+    _cancelSilenceTimer();
     _currentSpokenText = '';
     notifyListeners();
 
+    const confirmWindow = Duration(seconds: 5);
+
+    _silenceTimer = Timer(confirmWindow + const Duration(milliseconds: 500), () {
+      if (_isAutoFlowActive && _state == OnboardingStepState.confirmingAnswer) {
+        handleSilenceRetry();
+      }
+    });
+
     await _stt.listen(
+      listenDuration: confirmWindow,
+      pauseFor: const Duration(milliseconds: 800),
+      stopEarlyWhen: (words) =>
+          HindiNumberConverter.isAffirmative(words) ||
+          HindiNumberConverter.isNegative(words),
       onResult: (words, isFinal) {
         _currentSpokenText = words;
         notifyListeners();
 
         if (isFinal) {
+          _cancelSilenceTimer();
           if (HindiNumberConverter.isAffirmative(words)) {
-            // User said YES (हाँ)
             saveCurrentAnswerAndAdvance(_pendingAnswer);
           } else if (HindiNumberConverter.isNegative(words)) {
-            // User said NO (नहीं) -> Ask again
             _tts.speak(
               'कोई बात नहीं, कृपया दोबारा बोलिए।',
               onComplete: () {
-                askCurrentQuestion();
+                if (_isAutoFlowActive) {
+                  askCurrentQuestion();
+                }
               },
             );
           } else {
-            // Unclear answer -> Retry confirmation once
             handleSilenceRetry();
           }
+        }
+      },
+      onDoneWithoutResult: () {
+        _cancelSilenceTimer();
+        if (_isAutoFlowActive && _state == OnboardingStepState.confirmingAnswer) {
+          handleSilenceRetry();
         }
       },
     );
@@ -164,6 +232,9 @@ class OnboardingProvider extends ChangeNotifier {
 
   /// Save answer, format numbers if needed, and advance
   Future<void> saveCurrentAnswerAndAdvance(String rawAnswer) async {
+    _cancelSilenceTimer();
+    await _stt.stop();
+
     final qId = currentQuestion['id'] as String;
     dynamic formattedVal = rawAnswer;
 
@@ -201,6 +272,7 @@ class OnboardingProvider extends ChangeNotifier {
 
   /// If user said nothing or audio failed, retry up to 3 times, then show text fallback
   void handleSilenceRetry() {
+    _cancelSilenceTimer();
     _retryCount++;
     if (_retryCount >= 3) {
       _state = OnboardingStepState.manualFallback;
@@ -210,7 +282,9 @@ class OnboardingProvider extends ChangeNotifier {
       _tts.speak(
         AppStrings.notHeardRetry,
         onComplete: () {
-          listenForAnswer();
+          if (_isAutoFlowActive) {
+            listenForAnswer();
+          }
         },
       );
     }
@@ -225,6 +299,7 @@ class OnboardingProvider extends ChangeNotifier {
 
   /// Final submission to backend API
   Future<bool> completeOnboarding([AuthProvider? authProvider]) async {
+    _cancelSilenceTimer();
     _state = OnboardingStepState.processing;
     notifyListeners();
 
@@ -248,6 +323,7 @@ class OnboardingProvider extends ChangeNotifier {
 
   void stop() {
     _isAutoFlowActive = false;
+    _cancelSilenceTimer();
     _tts.stop();
     _stt.stop();
   }

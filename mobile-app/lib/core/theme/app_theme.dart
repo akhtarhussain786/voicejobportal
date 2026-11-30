@@ -7,13 +7,36 @@ class AppTheme {
   static const Color primaryLight = Color(0xFF10B981);
   static const Color secondary = Color(0xFFD97706); // Warm Amber
   static const Color accent = Color(0xFF2563EB); // Royal Blue
+  static const Color recruiter = Color(0xFF4F46E5); // Indigo (recruiter area)
+  static const Color recruiterDark = Color(0xFF4338CA);
   static const Color background = Color(0xFFF9FAFB);
   static const Color cardBg = Colors.white;
   static const Color textDark = Color(0xFF111827);
   static const Color textMuted = Color(0xFF6B7280);
   static const Color border = Color(0xFFE5E7EB);
   static const Color success = Color(0xFF10B981);
+  static const Color warning = Color(0xFFD97706);
   static const Color error = Color(0xFFEF4444);
+
+  // Status color helper shared by seeker & recruiter surfaces.
+  static Color statusColor(String status) {
+    switch (status) {
+      case 'active':
+      case 'hired':
+        return success;
+      case 'shortlisted':
+        return accent;
+      case 'pending':
+      case 'paused':
+      case 'applied':
+        return warning;
+      case 'rejected':
+      case 'closed':
+        return error;
+      default:
+        return textMuted;
+    }
+  }
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -97,6 +120,43 @@ class AppTheme {
         ),
         margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: primary, width: 2),
+        ),
+        labelStyle: const TextStyle(fontSize: 16, color: textMuted),
+        hintStyle: const TextStyle(fontSize: 16, color: Color(0xFF9CA3AF)),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: background,
+        selectedColor: primary.withOpacity(0.12),
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        side: const BorderSide(color: border),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: textDark,
+        contentTextStyle: const TextStyle(fontSize: 15, color: Colors.white),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      dividerTheme: const DividerThemeData(color: border, thickness: 1),
     );
   }
 }

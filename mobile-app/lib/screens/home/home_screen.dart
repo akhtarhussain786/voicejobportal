@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_model.dart';
 import '../../providers/auth_provider.dart';
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _stt.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       final jobProv = Provider.of<JobProvider>(context, listen: false);
@@ -38,18 +40,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _startVoiceSearch(JobProvider jobProv, AuthProvider auth) async {
+    if (_isSearchingByVoice) {
+      await _stt.finishNow();
+      if (mounted) setState(() => _isSearchingByVoice = false);
+      return;
+    }
+
     setState(() => _isSearchingByVoice = true);
 
     await _stt.listen(
+      listenMode: ListenMode.search,
+      listenDuration: const Duration(seconds: 6),
+      pauseFor: const Duration(milliseconds: 1000),
       onResult: (words, isFinal) {
-        if (isFinal && words.trim().isNotEmpty) {
+        if (!mounted) return;
+        if (isFinal) {
           setState(() => _isSearchingByVoice = false);
-          jobProv.searchByVoice(
-            words.trim(),
-            userSkill: auth.currentProfile?.skill,
-            userCity: auth.currentProfile?.city,
-          );
+          if (words.trim().isNotEmpty) {
+            jobProv.searchByVoice(
+              words.trim(),
+              userSkill: auth.currentProfile?.skill,
+              userCity: auth.currentProfile?.city,
+            );
+          }
         }
+      },
+      onDoneWithoutResult: () {
+        if (mounted) setState(() => _isSearchingByVoice = false);
       },
     );
   }
@@ -89,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: pages[_currentIndex],
+      body: SafeArea(child: pages[_currentIndex]),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {

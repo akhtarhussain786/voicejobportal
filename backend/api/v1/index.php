@@ -51,6 +51,17 @@ $router->get('/jobs', [\App\Controllers\JobController::class, 'index']);
 $router->get('/jobs/{id}', [\App\Controllers\JobController::class, 'show']);
 $router->post('/jobs/{id}/apply', [\App\Controllers\JobController::class, 'apply']);
 
+// 3b. Recruiter Routes (Requires JWT Bearer Token, approved recruiter)
+$router->get('/recruiter/profile', [\App\Controllers\RecruiterController::class, 'getProfile']);
+$router->get('/recruiter/dashboard', [\App\Controllers\RecruiterController::class, 'dashboard']);
+$router->get('/recruiter/jobs', [\App\Controllers\RecruiterController::class, 'listJobs']);
+$router->post('/recruiter/jobs', [\App\Controllers\RecruiterController::class, 'createJob']);
+$router->put('/recruiter/jobs/{id}', [\App\Controllers\RecruiterController::class, 'updateJob']);
+$router->post('/recruiter/jobs/{id}/status', [\App\Controllers\RecruiterController::class, 'updateJobStatus']);
+$router->delete('/recruiter/jobs/{id}', [\App\Controllers\RecruiterController::class, 'deleteJob']);
+$router->get('/recruiter/applicants', [\App\Controllers\RecruiterController::class, 'listApplicants']);
+$router->post('/recruiter/applications/{id}/status', [\App\Controllers\RecruiterController::class, 'updateApplicationStatus']);
+
 // 4. Metadata Routes (Public)
 $router->get('/categories', [\App\Controllers\MetaController::class, 'categories']);
 $router->get('/cities', [\App\Controllers\MetaController::class, 'cities']);

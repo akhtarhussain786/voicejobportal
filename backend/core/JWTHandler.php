@@ -49,7 +49,16 @@ class JWTHandler {
 
         try {
             $decoded = JWT::decode($token, new Key($config['secret'], $config['algorithm'] ?? 'HS256'));
-            return (array)$decoded;
+            $payload = (array)$decoded;
+
+            // Verify the issuer claim matches this application (defence in depth
+            // on top of signature/expiry checks performed by the JWT library).
+            $expectedIssuer = $config['issuer'] ?? 'voicejobportal.in';
+            if (isset($payload['iss']) && $payload['iss'] !== $expectedIssuer) {
+                throw new Exception("Token issuer mismatch.", 401);
+            }
+
+            return $payload;
         } catch (ExpiredException $e) {
             throw new Exception("Authentication token has expired. Please log in again.", 401, $e);
         } catch (SignatureInvalidException $e) {
