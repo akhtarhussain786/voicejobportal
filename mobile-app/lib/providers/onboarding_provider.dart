@@ -107,10 +107,11 @@ class OnboardingProvider extends ChangeNotifier {
     _currentSpokenText = '';
     notifyListeners();
 
-    const listenWindow = Duration(seconds: 7);
+    const listenWindow = Duration(seconds: 12);
 
-    // Fallback timer in case platform recognizer stalls without status callback
-    _silenceTimer = Timer(listenWindow + const Duration(milliseconds: 600), () {
+    // Fallback timer in case platform recognizer stalls without status callback.
+    // Give a generous grace period so slow speakers are not cut off.
+    _silenceTimer = Timer(listenWindow + const Duration(seconds: 2), () {
       if (_isAutoFlowActive &&
           _state == OnboardingStepState.listeningAnswer &&
           _currentSpokenText.trim().isEmpty) {
@@ -120,7 +121,7 @@ class OnboardingProvider extends ChangeNotifier {
 
     await _stt.listen(
       listenDuration: listenWindow,
-      pauseFor: const Duration(milliseconds: 1100),
+      pauseFor: const Duration(milliseconds: 1800),
       onResult: (words, isFinal) {
         _currentSpokenText = words;
         if (words.trim().isNotEmpty) {
