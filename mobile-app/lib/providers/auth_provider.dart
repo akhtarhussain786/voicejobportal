@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../models/seeker_profile_model.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
@@ -68,7 +69,12 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'सर्वर से संपर्क नहीं हो पाया। कृपया इंटरनेट चेक करें।';
+      if (e is DioException && e.response?.data is Map) {
+        final data = e.response!.data as Map;
+        _errorMessage = data['message']?.toString() ?? 'सर्वर एरर (${e.response?.statusCode})';
+      } else {
+        _errorMessage = 'सर्वर से संपर्क नहीं हो पाया। कृपया इंटरनेट चेक करें।';
+      }
       _status = AuthStatus.error;
       notifyListeners();
       return false;
@@ -111,7 +117,12 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'ओटीपी सत्यापन विफल हुआ।';
+      if (e is DioException && e.response?.data is Map) {
+        final data = e.response!.data as Map;
+        _errorMessage = data['message']?.toString() ?? 'ओटीपी सत्यापन विफल हुआ।';
+      } else {
+        _errorMessage = 'ओटीपी सत्यापन विफल हुआ। कृपया पुनः प्रयास करें।';
+      }
       _status = AuthStatus.error;
       notifyListeners();
       return false;

@@ -77,7 +77,10 @@ class Validator {
             case 'phone':
                 // Indian 10-digit mobile number format
                 $clean = preg_replace('/[^\d]/', '', (string)$value);
-                if (!preg_match('/^[6-9]\d{9}$/', $clean)) {
+                $config = require dirname(__DIR__) . '/config/config.php';
+                $isDev = (bool)($config['otp']['dev_mode'] ?? true);
+                $pattern = $isDev ? '/^\d{10}$/' : '/^[6-9]\d{9}$/';
+                if (!preg_match($pattern, $clean)) {
                     $this->addError($field, "The {$field} must be a valid 10-digit Indian mobile number starting with 6-9.");
                 }
                 break;
