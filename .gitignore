@@ -1,0 +1,41 @@
+# Flutter & Dart
+mobile-app/build/
+**/build/
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub/
+.pub-cache/
+
+# Android build & local settings
+**/.gradle/
+**/local.properties
+**/GeneratedPluginRegistrant.java
+**/.cxx/
+**/*.keystore
+**/*.jks
+**/captures/
+
+# IDE & Editor files
+.idea/
+**/.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+**/.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+
+# Logs
+*.log
+backend/uploads/logs/*
+
+# Backend user uploads (keep directory structure)
+backend/uploads/recruiters/*
+!backend/uploads/recruiters/.gitkeep
+backend/uploads/seekers/*
+!backend/uploads/seekers/.gitkeep

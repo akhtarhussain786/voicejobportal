@@ -1,0 +1,37 @@
+def args = ["-Xlint:deprecation"]
+
+group 'com.tundralabs.fluttertts'
+version '1.0-SNAPSHOT'
+
+project.getTasks().withType(JavaCompile){
+    options.compilerArgs.addAll(args)
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    compileSdk 34
+    namespace 'com.tundralabs.fluttertts'
+
+    defaultConfig {
+        minSdkVersion 21
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    lintOptions {
+        disable 'InvalidPackage'
+        disable 'GradleDependency'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+dependencies {
+    implementation "androidx.core:core-ktx:1.8.0"
+}
+repositories {
+    google()
+    mavenCentral()
+}

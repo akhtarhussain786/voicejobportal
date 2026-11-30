@@ -1,0 +1,28 @@
+# Voice-First Job Portal - Root Rewrite Rules for cPanel public_html
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass Authorization Header for Bearer tokens
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Route /api/v1/... to backend/api/v1/index.php
+    RewriteRule ^api/v1/(.*)$ backend/api/v1/index.php [QSA,L]
+    RewriteRule ^api/v1$ backend/api/v1/index.php [QSA,L]
+
+    # Route /admin to backend/admin/
+    RewriteRule ^admin/(.*)$ backend/admin/$1 [L]
+    RewriteRule ^admin$ backend/admin/ [R=301,L]
+
+    # Route /backend/api/v1/... to backend/api/v1/index.php
+    RewriteRule ^backend/api/v1/(.*)$ backend/api/v1/index.php [QSA,L]
+    RewriteRule ^backend/api/v1$ backend/api/v1/index.php [QSA,L]
+</IfModule>
+
+# Block access to environment and sensitive files
+<FilesMatch "^\.env|\.git|composer\.(json|lock)">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+Options -Indexes

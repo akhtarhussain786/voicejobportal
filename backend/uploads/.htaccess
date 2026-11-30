@@ -1,0 +1,7 @@
+# Security protection for uploads directory: Prevent executing any PHP/CGI scripts
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phps|cgi|pl|exe|sh|py)$">
+    Order Deny,Allow
+    Deny from all
+</FilesMatch>
+
+Options -Indexes -ExecCGI

@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import '../core/constants/app_strings.dart';
+import '../core/utils/hindi_number_converter.dart';
+import '../services/api_service.dart';
+import '../services/stt_service.dart';
+import '../services/tts_service.dart';
+import 'auth_provider.dart';
+
+enum OnboardingStepState {
+  speakingQuestion,
+  listeningAnswer,
+  confirmingAnswer,
+  processing,
+  manualFallback,
+  completed,
+}
+
+class OnboardingProvider extends ChangeNotifier {
+  final TtsService _tts = TtsService();
+  final SttService _stt = SttService();
+  final ApiService _apiService = ApiService();
+
+  int _currentQuestionIndex = 0;
+  OnboardingStepState _state = OnboardingStepState.speakingQuestion;
+
+  String _currentSpokenText = '';
+  String _pendingAnswer = '';
+  int _retryCount = 0;
+  double _soundLevel = 0.0;
+  bool _isAutoFlowActive = false;
+
+  final Map<String, dynamic> _answers = {};
+
+  // Getters
+  int get currentQuestionIndex => _currentQuestionIndex;
+  int get totalQuestions => AppStrings.onboardingQuestions.length;
+  OnboardingStepState get state => _state;
+  String get currentSpokenText => _currentSpokenText;
+  String get pendingAnswer => _pendingAnswer;
+  double get soundLevel => _soundLevel;
+  Map<String, dynamic> get answers => _answers;
+
+  Map<String, dynamic> get currentQuestion =>
+      AppStrings.onboardingQuestions[_currentQuestionIndex];
+
+  /// Start the voice onboarding sequence
+  Future<void> startVoiceOnboarding() async {
+    _currentQuestionIndex = 0;
+    _answers.clear();
+    _isAutoFlowActive = true;
+    _retryCount = 0;
+
+    // Speak welcome greeting first
+    _state = OnboardingStepState.speakingQuestion;
+    notifyListeners();
+
+    await _tts.speak(
+      AppStrings.onboardingWelcome,
+      onComplete: () {
+        if (_isAutoFlowActive) {
+          askCurrentQuestion();
+        }
+      },
+    );
+  }
+
+  /// Speak the current question via TTS
+  Future<void> askCurrentQuestion() async {
+    if (!_isAutoFlowActive) return;
+
+    _state = OnboardingStepState.speakingQuestion;
+    _currentSpokenText = '';
+    _pendingAnswer = '';
+    notifyListeners();
+
+    final qText = currentQuestion['questionHi'] as String;
+    await _tts.speak(
+      qText,
+      onComplete: () {
+        if (_isAutoFlowActive) {
+          listenForAnswer();
+        }
+      },
+    );
+  }
+
+  /// Listen for the candidate's answer via STT
+  Future<void> listenForAnswer() async {
+    if (!_isAutoFlowActive) return;
+
+    _state = OnboardingStepState.listeningAnswer;
+    _currentSpokenText = '';
+    notifyListeners();
+
+    await _stt.listen(
+      onResult: (words, isFinal) {
+        _currentSpokenText = words;
+        notifyListeners();
+
+        if (isFinal && words.trim().isNotEmpty) {
+          _pendingAnswer = words.trim();
+          confirmSpokenAnswer(_pendingAnswer);
+        }
+      },
+      onSoundLevel: (level) {
+        _soundLevel = level;
+        notifyListeners();
+      },
+    );
+
+    // If after listening duration nothing was heard, handle retry
+    Future.delayed(const Duration(seconds: 11), () {
+      if (_state == OnboardingStepState.listeningAnswer &&
+          _currentSpokenText.trim().isEmpty) {
+        handleSilenceRetry();
+      }
+    });
+  }
+
+  /// App repeats: "आपने कहा: X, क्या यह सही है? बोलें 'हाँ' या 'नहीं'"
+  Future<void> confirmSpokenAnswer(String rawAnswer) async {
+    _state = OnboardingStepState.confirmingAnswer;
+    notifyListeners();
+
+    final prompt = AppStrings.confirmAnswerPrompt(rawAnswer);
+    await _tts.speak(
+      prompt,
+      onComplete: () {
+        listenForConfirmation();
+      },
+    );
+  }
+
+  /// Listen for "हाँ" or "नहीं"
+  Future<void> listenForConfirmation() async {
+    _currentSpokenText = '';
+    notifyListeners();
+
+    await _stt.listen(
+      onResult: (words, isFinal) {
+        _currentSpokenText = words;
+        notifyListeners();
+
+        if (isFinal) {
+          if (HindiNumberConverter.isAffirmative(words)) {
+            // User said YES (हाँ)
+            saveCurrentAnswerAndAdvance(_pendingAnswer);
+          } else if (HindiNumberConverter.isNegative(words)) {
+            // User said NO (नहीं) -> Ask again
+            _tts.speak(
+              'कोई बात नहीं, कृपया दोबारा बोलिए।',
+              onComplete: () {
+                askCurrentQuestion();
+              },
+            );
+          } else {
+            // Unclear answer -> Retry confirmation once
+            handleSilenceRetry();
+          }
+        }
+      },
+    );
+  }
+
+  /// Save answer, format numbers if needed, and advance
+  Future<void> saveCurrentAnswerAndAdvance(String rawAnswer) async {
+    final qId = currentQuestion['id'] as String;
+    dynamic formattedVal = rawAnswer;
+
+    // Normalizations based on input type
+    if (qId == 'age') {
+      formattedVal = HindiNumberConverter.extractNumber(rawAnswer) ?? rawAnswer;
+    } else if (qId == 'mobile') {
+      formattedVal = HindiNumberConverter.extractMobile(rawAnswer) ?? rawAnswer;
+    } else if (qId == 'experience_years') {
+      formattedVal = HindiNumberConverter.extractExperience(rawAnswer) ?? rawAnswer;
+    } else if (qId == 'expected_salary') {
+      formattedVal = HindiNumberConverter.extractNumber(rawAnswer) ?? rawAnswer;
+    } else if (qId == 'availability') {
+      if (rawAnswer.contains('तुरंत')) formattedVal = 'immediate';
+      else if (rawAnswer.contains('15')) formattedVal = '15_days';
+      else if (rawAnswer.contains('महीना') || rawAnswer.contains('1')) formattedVal = '1_month';
+      else formattedVal = 'flexible';
+    } else if (qId == 'gender') {
+      if (rawAnswer.contains('महिला') || rawAnswer.contains('औरत')) formattedVal = 'female';
+      else if (rawAnswer.contains('पुरुष') || rawAnswer.contains('मर्द') || rawAnswer.contains('आदमी')) formattedVal = 'male';
+      else formattedVal = 'other';
+    }
+
+    _answers[qId] = formattedVal;
+    _retryCount = 0;
+
+    // Move to next question or complete
+    if (_currentQuestionIndex < totalQuestions - 1) {
+      _currentQuestionIndex++;
+      askCurrentQuestion();
+    } else {
+      completeOnboarding();
+    }
+  }
+
+  /// If user said nothing or audio failed, retry up to 3 times, then show text fallback
+  void handleSilenceRetry() {
+    _retryCount++;
+    if (_retryCount >= 3) {
+      _state = OnboardingStepState.manualFallback;
+      _tts.speak(AppStrings.fallbackToText);
+      notifyListeners();
+    } else {
+      _tts.speak(
+        AppStrings.notHeardRetry,
+        onComplete: () {
+          listenForAnswer();
+        },
+      );
+    }
+  }
+
+  /// Submit manual text field answer
+  void submitManualAnswer(String answer) {
+    if (answer.trim().isNotEmpty) {
+      saveCurrentAnswerAndAdvance(answer.trim());
+    }
+  }
+
+  /// Final submission to backend API
+  Future<bool> completeOnboarding([AuthProvider? authProvider]) async {
+    _state = OnboardingStepState.processing;
+    notifyListeners();
+
+    await _tts.speak('बहुत बढ़िया! आपका प्रोफाइल तैयार हो रहा है।');
+
+    try {
+      final updatedProfile = await _apiService.updateProfile(_answers);
+      if (updatedProfile != null && authProvider != null) {
+        await authProvider.updateProfile(_answers);
+      }
+      _state = OnboardingStepState.completed;
+      notifyListeners();
+      await _tts.speak('बधाई हो! आपका प्रोफाइल सफलता से बन गया है। अब आप अपने हुनर की नौकरियां देख सकते हैं।');
+      return true;
+    } catch (e) {
+      _state = OnboardingStepState.completed;
+      notifyListeners();
+      return true;
+    }
+  }
+
+  void stop() {
+    _isAutoFlowActive = false;
+    _tts.stop();
+    _stt.stop();
+  }
+}

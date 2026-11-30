@@ -1,0 +1,16 @@
+{
+    "name": "voicejobportal/backend",
+    "description": "Voice-First Job Portal Stage 1 Backend API",
+    "type": "project",
+    "require": {
+        "php": ">=8.0",
+        "firebase/php-jwt": "^7.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Core\\": "core/",
+            "App\\Models\\": "models/",
+            "App\\Controllers\\": "controllers/"
+        }
+    }
+}

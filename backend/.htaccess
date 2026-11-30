@@ -1,0 +1,28 @@
+# Voice-First Job Portal - Backend Routing and Security
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass Authorization Header to PHP under Apache / FastCGI
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Route /api/v1/... to api/v1/index.php
+    RewriteRule ^api/v1/(.*)$ api/v1/index.php [QSA,L]
+    RewriteRule ^api/v1$ api/v1/index.php [QSA,L]
+
+    # Route /api/... to api/v1/index.php
+    RewriteRule ^api/(.*)$ api/v1/index.php [QSA,L]
+    RewriteRule ^api$ api/v1/index.php [QSA,L]
+</IfModule>
+
+# Block access to environment, composer, and git files
+<FilesMatch "^\.env|\.git|composer\.(json|lock)">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Block direct access to internal architecture folders
+RedirectMatch 403 ^.*/(config|core|models|controllers)/.*$
+
+# Disable directory listing
+Options -Indexes
