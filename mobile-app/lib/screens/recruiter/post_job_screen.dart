@@ -333,7 +333,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      selectedColor: AppTheme.recruiter.withOpacity(0.15),
+      selectedColor: AppTheme.recruiter.withValues(alpha: 0.15),
       onSelected: (_) => setState(() => _shift = value),
     );
   }

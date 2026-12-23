@@ -109,8 +109,13 @@ class _OtpScreenState extends State<OtpScreen> {
     if (!mounted) return;
     if (ok) {
       _startResendTimer();
+      final hint = auth.devOtpHint;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('नया ओटीपी भेजा गया (Demo: 123456)')),
+        SnackBar(
+          content: Text(hint != null
+              ? 'नया ओटीपी भेजा गया (Dev: $hint)'
+              : 'नया ओटीपी भेजा गया'),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -216,7 +221,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.1),
+                  color: AppTheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -301,7 +306,7 @@ class _OtpScreenState extends State<OtpScreen> {
                       BoxShadow(
                         color:
                             (_isListening ? AppTheme.error : AppTheme.secondary)
-                                .withOpacity(0.26),
+                                .withValues(alpha: 0.26),
                         blurRadius: 16,
                         spreadRadius: 3,
                       ),
@@ -369,11 +374,14 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Demo OTP: 123456',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
-              ),
+              if (context.watch<AuthProvider>().devOtpHint != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Dev OTP: ${context.watch<AuthProvider>().devOtpHint}',
+                  style: const TextStyle(
+                      fontSize: 12.5, color: AppTheme.textMuted),
+                ),
+              ],
             ],
           ),
         ),

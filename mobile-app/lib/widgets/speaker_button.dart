@@ -48,8 +48,8 @@ class _SpeakerButtonState extends State<SpeakerButton> {
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: _isPlaying
-              ? AppTheme.secondary.withOpacity(0.2)
-              : (widget.color ?? AppTheme.primary).withOpacity(0.1),
+              ? AppTheme.secondary.withValues(alpha: 0.2)
+              : (widget.color ?? AppTheme.primary).withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
         child: Icon(

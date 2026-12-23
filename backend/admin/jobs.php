@@ -257,6 +257,18 @@ require_once __DIR__ . '/includes/navbar.php';
                                         </form>
                                     <?php endif; ?>
 
+                                    <!-- Close Job (stops new applications; keeps the listing) -->
+                                    <?php if ($job['status'] !== 'closed'): ?>
+                                        <form method="POST" action="jobs.php" class="d-inline" onsubmit="return confirm('Mark this job as closed? It will stop accepting new applications.');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="close">
+                                            <input type="hidden" name="job_id" value="<?= $job['id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Mark as Closed">
+                                                <i class="bi bi-lock"></i>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+
                                     <!-- Delete Job -->
                                     <form method="POST" action="jobs.php" class="d-inline" onsubmit="return confirm('Permanently remove this job listing?');">
                                         <?= csrf_field() ?>

@@ -251,7 +251,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: AppTheme.primary.withOpacity(0.08),
+                            color: AppTheme.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -440,7 +440,7 @@ class _StepPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: active ? AppTheme.primary.withOpacity(0.1) : Colors.white,
+        color: active ? AppTheme.primary.withValues(alpha: 0.1) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: active ? AppTheme.primaryDark : AppTheme.border,

@@ -329,9 +329,14 @@ $pendingRecruiters = Database::fetchAll("
                             <td><?= e($rec['mobile']) ?></td>
                             <td class="small text-muted"><?= format_date($rec['registered_at']) ?></td>
                             <td>
-                                <a href="recruiters.php?action=approve&id=<?= $rec['user_id'] ?>" class="btn btn-sm btn-success px-2 py-1">
-                                    <i class="bi bi-check-lg me-1"></i>Approve
-                                </a>
+                                <form action="recruiters.php" method="POST" class="d-inline">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="approve">
+                                    <input type="hidden" name="user_id" value="<?= $rec['user_id'] ?>">
+                                    <button type="submit" class="btn btn-sm btn-success px-2 py-1">
+                                        <i class="bi bi-check-lg me-1"></i>Approve
+                                    </button>
+                                </form>
                                 <a href="recruiter-view.php?id=<?= $rec['user_id'] ?>" class="btn btn-sm btn-outline-secondary px-2 py-1">
                                     Details
                                 </a>

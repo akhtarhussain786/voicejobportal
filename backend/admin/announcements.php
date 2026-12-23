@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_permission('send_announcements');
 
 use App\Core\Database;
+use App\Core\PushService;
 use App\Models\ActivityLog;
 
 // 1. Handle Broadcast POST
@@ -45,33 +46,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // FCM Push Notification Hook
+        // FCM Push Notification dispatch (HTTP v1). No-op unless configured.
         $pushCount = 0;
+        $pushResult = ['enabled' => false, 'sent' => 0, 'failed' => 0];
         if ($sendPush) {
             // Query registered FCM tokens for the targeted users
             if ($target === 'all') {
-                $tokenSql = "SELECT fcm_token, device_type FROM device_tokens";
-                $tokens = Database::fetchAll($tokenSql);
+                $tokenSql = "SELECT fcm_token FROM device_tokens";
+                $rows = Database::fetchAll($tokenSql);
             } else {
                 $roleFilter = ($target === 'seekers') ? 'seeker' : 'recruiter';
-                $tokenSql = "SELECT dt.fcm_token, dt.device_type 
-                             FROM device_tokens dt 
-                             INNER JOIN users u ON u.id = dt.user_id 
+                $tokenSql = "SELECT dt.fcm_token
+                             FROM device_tokens dt
+                             INNER JOIN users u ON u.id = dt.user_id
                              WHERE u.role = :role";
-                $tokens = Database::fetchAll($tokenSql, [':role' => $roleFilter]);
+                $rows = Database::fetchAll($tokenSql, [':role' => $roleFilter]);
             }
-            $pushCount = count($tokens);
+            $fcmTokens = array_column($rows, 'fcm_token');
+            $pushCount = count($fcmTokens);
 
-            // Hook point: If Firebase Cloud Messaging server key is configured, dispatch HTTP v1 payload
-            // Log the FCM push dispatch payload for verification and debugging
-            $fcmPayload = [
-                'title'       => $title,
-                'body'        => $message,
-                'target'      => $target,
-                'token_count' => $pushCount,
-                'timestamp'   => time(),
-            ];
-            ActivityLog::log(current_admin()['id'], 'fcm_push_dispatched', json_encode($fcmPayload), $_SERVER['REMOTE_ADDR']);
+            // Actually dispatch via FCM when credentials are configured.
+            $pushResult = PushService::send(
+                $fcmTokens,
+                $title,
+                $message,
+                ['type' => $type, 'target' => $target]
+            );
+
+            ActivityLog::log(
+                current_admin()['id'],
+                'fcm_push_dispatched',
+                json_encode([
+                    'target'      => $target,
+                    'token_count' => $pushCount,
+                    'enabled'     => $pushResult['enabled'],
+                    'sent'        => $pushResult['sent'],
+                    'failed'      => $pushResult['failed'],
+                    'timestamp'   => time(),
+                ]),
+                $_SERVER['REMOTE_ADDR']
+            );
         }
 
         // Log general announcement activity
@@ -82,7 +96,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SERVER['REMOTE_ADDR']
         );
 
-        set_flash('success', "Announcement sent to {$insertedCount} users successfully." . ($sendPush ? " ({$pushCount} FCM device tokens queued)" : ""));
+        $pushNote = '';
+        if ($sendPush) {
+            if (!$pushResult['enabled']) {
+                $pushNote = " Push is not configured, so {$pushCount} device(s) were not notified (in-app only).";
+            } elseif ($pushCount === 0) {
+                $pushNote = ' No registered devices for push.';
+            } else {
+                $pushNote = " Push: {$pushResult['sent']} delivered, {$pushResult['failed']} failed of {$pushCount} device(s).";
+            }
+        }
+        set_flash('success', "Announcement sent to {$insertedCount} users successfully." . $pushNote);
         header('Location: announcements.php');
         exit;
     }

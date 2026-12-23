@@ -142,7 +142,7 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: background,
-        selectedColor: primary.withOpacity(0.12),
+        selectedColor: primary.withValues(alpha: 0.12),
         labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         side: const BorderSide(color: border),
         shape:
