@@ -5,7 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/recruiter_models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/recruiter_provider.dart';
-import '../auth/login_screen.dart';
+import '../auth/welcome_screen.dart';
 import 'post_job_screen.dart';
 
 class RecruiterHomeScreen extends StatefulWidget {
@@ -34,7 +34,7 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
       (_) => false,
     );
   }

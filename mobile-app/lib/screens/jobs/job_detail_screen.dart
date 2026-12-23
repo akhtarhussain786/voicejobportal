@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_model.dart';
 import '../../providers/job_provider.dart';
-import '../../widgets/speaker_button.dart';
+import '../../services/tts_service.dart';
 import '../../widgets/voice_confirmation_dialog.dart';
 
 class JobDetailScreen extends StatelessWidget {
@@ -22,7 +22,8 @@ class JobDetailScreen extends StatelessWidget {
           final success = await jobProv.applyToJob(job);
           if (context.mounted && success) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('आपका आवेदन सफलतापूर्वक जमा हो गया!')),
+              const SnackBar(
+                  content: Text('आपका आवेदन सफलतापूर्वक जमा हो गया!')),
             );
           }
         },
@@ -34,134 +35,247 @@ class JobDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('नौकरी का विवरण'),
+        backgroundColor: Colors.white,
+        foregroundColor: AppTheme.textDark,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'काम का विवरण (Job Detail)',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textDark,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              onTap: () => TtsService().speak(job.toReadAloudHindi()),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.volume_up_rounded,
+                        size: 16, color: AppTheme.primaryDark),
+                    SizedBox(width: 4),
+                    Text(
+                      'सुनें',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title & Read Aloud Action
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        job.title,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        job.companyName ?? 'प्रतिष्ठित कंपनी',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          color: AppTheme.primaryDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Summary Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.border),
                 ),
-                SpeakerButton(
-                  textToSpeak: job.toReadAloudHindi(),
-                  size: 34,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            // Big Salary Highlight Card
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('महीने का वेतन:', style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
-                  const SizedBox(height: 2),
-                  Text(
-                    job.formattedSalary(),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryDark,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.title,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.business_rounded,
+                            size: 15, color: AppTheme.textMuted),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${job.companyName ?? 'प्रतिष्ठित कंपनी'} • ${job.city}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppTheme.textMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (job.categoryName != null &&
+                            job.categoryName!.isNotEmpty)
+                          _infoPill(Icons.work_outline_rounded,
+                              job.categoryName!, true),
+                        _infoPill(
+                          Icons.timeline_rounded,
+                          job.experienceRequired > 0
+                              ? '${job.experienceRequired} साल अनुभव'
+                              : 'फ्रेशर / कोई भी',
+                          false,
+                        ),
+                        _infoPill(Icons.access_time_rounded,
+                            '${job.shift} पाली', false),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 24),
+              const SizedBox(height: 14),
 
-            // Key Specs Grid
-            _buildSpecRow(Icons.location_on_rounded, 'स्थान / शहर', job.city),
-            _buildSpecRow(Icons.access_time_rounded, 'काम की पाली', '${job.shift} पाली'),
-            _buildSpecRow(Icons.people_rounded, 'कुल खाली पद', '${job.vacancies} पद'),
-            _buildSpecRow(
-              Icons.star_rounded,
-              'अनुभव',
-              job.experienceRequired > 0 ? '${job.experienceRequired} साल' : 'अनुभव की ज़रूरत नहीं',
-            ),
-
-            const SizedBox(height: 24),
-
-            // Description
-            const Text(
-              'काम के बारे में विवरण:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.border),
+              // Monthly Salary Highlight Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'मासिक वेतन (Monthly Salary)',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppTheme.primaryDark,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            job.formattedSalary(),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryDark,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.account_balance_wallet_rounded,
+                          color: Colors.white, size: 22),
+                    ),
+                  ],
+                ),
               ),
-              child: Text(
-                job.description,
-                style: const TextStyle(fontSize: 16, height: 1.5, color: AppTheme.textDark),
-              ),
-            ),
 
-            const SizedBox(height: 80),
-          ],
-        ),
+              const SizedBox(height: 14),
+
+              // Description Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.description_outlined,
+                            size: 18, color: AppTheme.primaryDark),
+                        SizedBox(width: 6),
+                        Text(
+                          'काम की जानकारी (Description)',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      job.description,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        height: 1.55,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       bottomSheet: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
+          border: const Border(top: BorderSide(color: AppTheme.border)),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, -4)),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 10,
+              offset: const Offset(0, -4),
+            ),
           ],
         ),
         child: SafeArea(
           top: false,
           child: ElevatedButton.icon(
             onPressed: () => _apply(context),
-            icon: const Icon(Icons.check_circle_outline_rounded, size: 24),
-            label: const Text('आवेदन करें (बोलें या दबाएँ)'),
+            icon: const Icon(Icons.send_rounded, size: 20),
+            label: const Text(
+              'Apply करें (आवेदन करें)',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              minimumSize: const Size.fromHeight(56),
+              backgroundColor: AppTheme.primaryDark,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ),
@@ -169,27 +283,31 @@ class JobDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSpecRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+  Widget _infoPill(IconData icon, String label, bool highlight) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: highlight
+            ? AppTheme.primary.withOpacity(0.08)
+            : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.background,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Icon(icon, size: 20, color: AppTheme.primary),
+          Icon(
+            icon,
+            size: 13,
+            color: highlight ? AppTheme.primaryDark : AppTheme.textMuted,
           ),
-          const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textMuted)),
-              Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            ],
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: highlight ? AppTheme.primaryDark : AppTheme.textDark,
+            ),
           ),
         ],
       ),

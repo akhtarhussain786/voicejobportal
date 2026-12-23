@@ -35,9 +35,13 @@ $request = new \App\Core\Request();
 // Route Definitions
 // -----------------------------------------------------------------------------
 
-// 1. Authentication Routes (OTP based)
+// 1. Authentication Routes (OTP + Password based)
 $router->post('/auth/send-otp', [\App\Controllers\AuthController::class, 'sendOtp']);
 $router->post('/auth/verify-otp', [\App\Controllers\AuthController::class, 'verifyOtp']);
+$router->post('/auth/login', [\App\Controllers\AuthController::class, 'login']);
+$router->post('/auth/register', [\App\Controllers\AuthController::class, 'register']);
+$router->post('/auth/forgot-password', [\App\Controllers\AuthController::class, 'forgotPassword']);
+$router->post('/auth/reset-password', [\App\Controllers\AuthController::class, 'resetPassword']);
 
 // 2. Seeker Profile Routes (Requires JWT Bearer Token)
 $router->get('/seeker/profile', [\App\Controllers\SeekerController::class, 'getProfile']);

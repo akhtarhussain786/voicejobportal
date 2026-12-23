@@ -73,6 +73,49 @@ class ApiService {
     return response.data;
   }
 
+  // 2b. Login with Mobile/Email + Password
+  Future<Map<String, dynamic>> loginWithPassword(
+      String identifier, String password) async {
+    final response = await _dio.post(
+      ApiConstants.login,
+      data: {'identifier': identifier, 'password': password},
+    );
+    return response.data;
+  }
+
+  // 2c. Register New User + Profile
+  Future<Map<String, dynamic>> registerUser(
+      Map<String, dynamic> payload) async {
+    final response = await _dio.post(
+      ApiConstants.register,
+      data: payload,
+    );
+    return response.data;
+  }
+
+  // 2d. Forgot Password - Request OTP
+  Future<Map<String, dynamic>> forgotPassword(String identifier) async {
+    final response = await _dio.post(
+      ApiConstants.forgotPassword,
+      data: {'identifier': identifier},
+    );
+    return response.data;
+  }
+
+  // 2e. Reset Password with OTP
+  Future<Map<String, dynamic>> resetPassword(
+      String identifier, String otp, String newPassword) async {
+    final response = await _dio.post(
+      ApiConstants.resetPassword,
+      data: {
+        'identifier': identifier,
+        'otp': otp,
+        'new_password': newPassword,
+      },
+    );
+    return response.data;
+  }
+
   // 3. Get Seeker Profile
   Future<SeekerProfileModel?> getProfile() async {
     try {

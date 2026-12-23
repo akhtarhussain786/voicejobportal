@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/onboarding_provider.dart';
-import '../../widgets/speaker_button.dart';
-import '../../widgets/voice_mic_button.dart';
+import '../../services/tts_service.dart';
 import '../home/home_screen.dart';
 
 class VoiceOnboardingScreen extends StatefulWidget {
@@ -16,74 +14,16 @@ class VoiceOnboardingScreen extends StatefulWidget {
 
 class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
   final TextEditingController _manualTextController = TextEditingController();
+  bool _showInlineTextMode = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
+      final onboarding =
+          Provider.of<OnboardingProvider>(context, listen: false);
       onboarding.startVoiceOnboarding();
     });
-  }
-
-  void _showManualInputModal(OnboardingProvider onboarding) {
-    _manualTextController.clear();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 24,
-              right: 24,
-              top: 24,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  onboarding.currentQuestion['labelHi'],
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  onboarding.currentQuestion['questionHi'],
-                  style: const TextStyle(fontSize: 16, color: AppTheme.textMuted),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _manualTextController,
-                  autofocus: true,
-                  style: const TextStyle(fontSize: 18),
-                  decoration: InputDecoration(
-                    hintText: onboarding.currentQuestion['hintHi'],
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () {
-                    final text = _manualTextController.text.trim();
-                    if (text.isNotEmpty) {
-                      Navigator.pop(ctx);
-                      onboarding.submitManualAnswer(text);
-                    }
-                  },
-                  child: const Text('जवाब सुरक्षित करें'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   @override
@@ -96,7 +36,6 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
   Widget build(BuildContext context) {
     final onboarding = Provider.of<OnboardingProvider>(context);
 
-    // If onboarding is finished, navigate to HomeScreen
     if (onboarding.state == OnboardingStepState.completed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Navigator.pushReplacement(
@@ -107,234 +46,527 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
     }
 
     final currentQ = onboarding.currentQuestion;
-    final progress = (onboarding.currentQuestionIndex + 1) / onboarding.totalQuestions;
+    final progress =
+        (onboarding.currentQuestionIndex + 1) / onboarding.totalQuestions;
+    final isManual = _showInlineTextMode ||
+        onboarding.state == OnboardingStepState.manualFallback;
+    final isConfirming =
+        !isManual && onboarding.state == OnboardingStepState.confirmingAnswer;
+    final isListening =
+        !isManual && onboarding.state == OnboardingStepState.listeningAnswer;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('बोलकर प्रोफाइल बनाएँ'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => _showManualInputModal(onboarding),
-            icon: const Icon(Icons.keyboard_alt_outlined, color: Colors.white),
-            label: const Text('लिखें', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      backgroundColor: AppTheme.background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Progress Bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Column(
+          children: [
+            // Clean Header: Back arrow, "3 / 14", Speaker icon + Progress bar
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+              child: Column(
                 children: [
-                  Text(
-                    'सवाल ${onboarding.currentQuestionIndex + 1} / ${onboarding.totalQuestions}',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primary,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded,
+                            color: AppTheme.textDark),
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                      Text(
+                        '${onboarding.currentQuestionIndex + 1} / ${onboarding.totalQuestions}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.volume_up_rounded,
+                            color: AppTheme.primaryDark),
+                        tooltip: 'सवाल दोबारा सुनें',
+                        onPressed: () =>
+                            TtsService().speak(currentQ['questionHi']),
+                      ),
+                    ],
                   ),
-                  Text(
-                    currentQ['labelHi'],
-                    style: const TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4,
+                        backgroundColor: AppTheme.border,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppTheme.primaryDark),
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 8,
-                  backgroundColor: AppTheme.border,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primary),
-                ),
+            ),
+
+            // Body Content
+            Expanded(
+              child: SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                child: isConfirming
+                    ? _buildConfirmView(onboarding, currentQ)
+                    : isManual
+                        ? _buildManualFallbackView(onboarding, currentQ)
+                        : _buildListeningView(
+                            onboarding, currentQ, isListening),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-              const SizedBox(height: 36),
-
-              // Question Card with TTS replay button
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        currentQ['questionHi'],
-                        style: const TextStyle(
-                          fontSize: 24,
+  // Screen 10: Listening / Speaking View
+  Widget _buildListeningView(
+    OnboardingProvider onboarding,
+    Map<String, dynamic> currentQ,
+    bool isListening,
+  ) {
+    return Column(
+      children: [
+        const SizedBox(height: 12),
+        // Question Card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () => TtsService().speak(currentQ['questionHi']),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.volume_up_rounded,
+                          size: 16, color: AppTheme.primaryDark),
+                      SizedBox(width: 6),
+                      Text(
+                        'सवाल सुनें',
+                        style: TextStyle(
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textDark,
-                          height: 1.35,
+                          color: AppTheme.primaryDark,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    SpeakerButton(
-                      textToSpeak: currentQ['questionHi'],
-                      size: 32,
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Live Spoken Text Display in Very Large Font
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (onboarding.state == OnboardingStepState.speakingQuestion) ...[
-                        const Icon(Icons.volume_up_rounded, size: 48, color: AppTheme.primary),
-                        const SizedBox(height: 12),
-                        const Text(
-                          AppStrings.speaking,
-                          style: TextStyle(fontSize: 18, color: AppTheme.textMuted),
-                        ),
-                      ] else if (onboarding.state == OnboardingStepState.listeningAnswer) ...[
-                        const Text(
-                          AppStrings.listening,
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          onboarding.currentSpokenText.isNotEmpty
-                              ? onboarding.currentSpokenText
-                              : '...',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textDark,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ] else if (onboarding.state == OnboardingStepState.confirmingAnswer) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondary.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'आपने कहा: "${onboarding.pendingAnswer}"',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textDark,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'क्या यह सही है? बोलिए "हाँ" या "नहीं"',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.secondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (onboarding.state == OnboardingStepState.manualFallback) ...[
-                        const Text(
-                          'बोलने में समस्या? यहाँ लिखकर जवाब दें:',
-                          style: TextStyle(fontSize: 16, color: AppTheme.textMuted),
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton.icon(
-                          onPressed: () => _showManualInputModal(onboarding),
-                          icon: const Icon(Icons.edit_note_rounded),
-                          label: const Text('लिखकर जवाब दर्ज करें'),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ),
-
-              // Central Voice Mic Button
-              VoiceMicButton(
-                isListening: onboarding.state == OnboardingStepState.listeningAnswer,
-                soundLevel: onboarding.soundLevel,
-                size: 96,
-                onTap: () {
-                  if (onboarding.state == OnboardingStepState.listeningAnswer) {
-                    onboarding.finishListeningNowOrRetry();
-                  } else {
-                    onboarding.listenForAnswer();
-                  }
-                },
-              ),
-
-              const SizedBox(height: 14),
-
+              const SizedBox(height: 18),
               Text(
-                onboarding.state == OnboardingStepState.listeningAnswer
-                    ? (onboarding.currentSpokenText.trim().isNotEmpty
-                        ? 'जवाब भेजने के लिए माइक दबाएँ'
-                        : 'सुन रहे हैं... बोलिए')
-                    : 'बोलने के लिए माइक दबाएँ',
-                style: const TextStyle(fontSize: 15, color: AppTheme.textMuted),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Confirmation Quick Action Buttons ("हाँ" / "नहीं" taps as voice alternative)
-              if (onboarding.state == OnboardingStepState.confirmingAnswer)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        onboarding.saveCurrentAnswerAndAdvance(onboarding.pendingAnswer);
-                      },
-                      icon: const Icon(Icons.check_circle_rounded),
-                      label: const Text('हाँ, सही है'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        minimumSize: const Size(140, 50),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        onboarding.askCurrentQuestion();
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('नहीं, दोबारा बोलें'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(140, 50),
-                        side: const BorderSide(color: Colors.red),
-                        foregroundColor: Colors.red,
-                      ),
-                    ),
-                  ],
+                currentQ['questionHi'],
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textDark,
+                  height: 1.35,
                 ),
+                textAlign: TextAlign.center,
+              ),
+              if (currentQ['labelHi'] != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  currentQ['labelHi'],
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppTheme.textMuted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
           ),
         ),
-      ),
+
+        const SizedBox(height: 32),
+
+        if (onboarding.currentSpokenText.isNotEmpty) ...[
+          Text(
+            onboarding.currentSpokenText,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.primaryDark,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        // Large Circular Amber Mic
+        GestureDetector(
+          onTap: () {
+            if (isListening) {
+              onboarding.finishListeningNowOrRetry();
+            } else {
+              onboarding.listenForAnswer();
+            }
+          },
+          child: Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: AppTheme.secondary,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.secondary.withOpacity(isListening ? 0.35 : 0.2),
+                  blurRadius: isListening ? 24 : 14,
+                  spreadRadius: isListening ? 8 : 2,
+                ),
+              ],
+            ),
+            child: Icon(
+              isListening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+              color: Colors.white,
+              size: 38,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // Waveform bars when listening
+        if (isListening) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(7, (idx) {
+              final heights = [12.0, 22.0, 30.0, 18.0, 28.0, 20.0, 12.0];
+              return Container(
+                width: 4,
+                height: heights[idx],
+                margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                decoration: BoxDecoration(
+                  color: AppTheme.secondary,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 10),
+        ],
+
+        Text(
+          onboarding.state == OnboardingStepState.speakingQuestion
+              ? 'सवाल बोला जा रहा है...'
+              : (isListening
+                  ? 'सुन रहे हैं... (Listening)'
+                  : 'बोलने के लिए माइक दबाएँ'),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: isListening ? AppTheme.secondary : AppTheme.textMuted,
+          ),
+        ),
+
+        const SizedBox(height: 36),
+
+        TextButton.icon(
+          onPressed: () {
+            _manualTextController.clear();
+            setState(() => _showInlineTextMode = true);
+          },
+          icon: const Icon(Icons.keyboard_alt_outlined,
+              size: 18, color: AppTheme.textMuted),
+          label: const Text(
+            'टाइप करके लिखें',
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 13.5),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Screen 11: Confirmation View ("आपने कहा: X, सही है?")
+  Widget _buildConfirmView(
+    OnboardingProvider onboarding,
+    Map<String, dynamic> currentQ,
+  ) {
+    return Column(
+      children: [
+        const SizedBox(height: 36),
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: AppTheme.primary.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.record_voice_over_rounded,
+            color: AppTheme.primaryDark,
+            size: 30,
+          ),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Column(
+            children: [
+              const Text(
+                'आपका जवाब (Your Answer)',
+                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: 12),
+              RichText(
+                textAlign: TextAlign.center,
+                text: TextSpan(
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textDark,
+                  ),
+                  children: [
+                    const TextSpan(text: 'आपने कहा: '),
+                    TextSpan(
+                      text: onboarding.pendingAnswer,
+                      style: const TextStyle(color: AppTheme.primaryDark),
+                    ),
+                    const TextSpan(text: ', सही है?'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'You said: ${onboarding.pendingAnswer}, is this correct?',
+                style: const TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  onboarding.askCurrentQuestion();
+                },
+                icon: const Icon(Icons.close_rounded, color: AppTheme.error),
+                label: const Text(
+                  'नहीं',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppTheme.border),
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  onboarding
+                      .saveCurrentAnswerAndAdvance(onboarding.pendingAnswer);
+                },
+                icon: const Icon(Icons.check_circle_outline_rounded),
+                label: const Text(
+                  'हाँ',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        const Text(
+          'बोलकर या बटन दबाकर चुनें',
+          style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+        ),
+      ],
+    );
+  }
+
+  // Screen 12: Inline Text Fallback View
+  Widget _buildManualFallbackView(
+    OnboardingProvider onboarding,
+    Map<String, dynamic> currentQ,
+  ) {
+    return Column(
+      children: [
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.info_outline_rounded,
+                  color: AppTheme.secondary, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'आवाज़ साफ़ नहीं आई। कृपया नीचे टाइप करें (Please type your answer).',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF92400E),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                currentQ['questionHi'],
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                currentQ['labelHi'] ?? 'अपना जवाब लिखें',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _manualTextController,
+                autofocus: true,
+                style: const TextStyle(fontSize: 17),
+                decoration: InputDecoration(
+                  hintText: currentQ['hintHi'] ?? 'यहाँ लिखें...',
+                  filled: true,
+                  fillColor: AppTheme.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide:
+                        const BorderSide(color: AppTheme.primaryDark, width: 1.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide:
+                        const BorderSide(color: AppTheme.primaryDark, width: 1.8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () {
+                  final text = _manualTextController.text.trim();
+                  if (text.isNotEmpty) {
+                    setState(() => _showInlineTextMode = false);
+                    onboarding.submitManualAnswer(text);
+                  }
+                },
+                icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                label: const Text(
+                  'आगे बढ़ें',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 28),
+        OutlinedButton.icon(
+          onPressed: () {
+            setState(() => _showInlineTextMode = false);
+            onboarding.askCurrentQuestion();
+          },
+          icon: const Icon(Icons.mic_rounded, color: AppTheme.secondary),
+          label: const Text(
+            'फिर से बोलकर कोशिश करें',
+            style: TextStyle(
+              color: Color(0xFF92400E),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xFFFFFBEB),
+            side: const BorderSide(color: Color(0xFFFDE68A)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          ),
+        ),
+      ],
     );
   }
 }

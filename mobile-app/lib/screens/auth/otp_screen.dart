@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -20,17 +21,37 @@ class OtpScreen extends StatefulWidget {
 
 class _OtpScreenState extends State<OtpScreen> {
   final TextEditingController _otpController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   final TtsService _tts = TtsService();
   final SttService _stt = SttService();
 
   bool _isLoading = false;
   bool _isListening = false;
+  int _resendSeconds = 30;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _stt.init();
     _speakPrompt();
+    _startResendTimer();
+  }
+
+  void _startResendTimer() {
+    _timer?.cancel();
+    setState(() => _resendSeconds = 30);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_resendSeconds > 0) {
+        setState(() => _resendSeconds--);
+      } else {
+        t.cancel();
+      }
+    });
   }
 
   void _speakPrompt() async {
@@ -63,7 +84,8 @@ class _OtpScreenState extends State<OtpScreen> {
         digits = digits.replaceAll(RegExp(r'\D'), '');
 
         if (digits.isNotEmpty) {
-          _otpController.text = digits.length > 6 ? digits.substring(0, 6) : digits;
+          _otpController.text =
+              digits.length > 6 ? digits.substring(0, 6) : digits;
           setState(() {});
         }
 
@@ -78,6 +100,23 @@ class _OtpScreenState extends State<OtpScreen> {
         if (mounted) setState(() => _isListening = false);
       },
     );
+  }
+
+  Future<void> _resendOtp() async {
+    if (_resendSeconds > 0) return;
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.sendOtp(widget.mobile);
+    if (!mounted) return;
+    if (ok) {
+      _startResendTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('नया ओटीपी भेजा गया (Demo: 123456)')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.errorMessage ?? 'ओटीपी भेजने में समस्या')),
+      );
+    }
   }
 
   void _verify() async {
@@ -127,7 +166,9 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     _otpController.dispose();
+    _focusNode.dispose();
     _tts.stop();
     _stt.stop();
     super.dispose();
@@ -135,103 +176,206 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final code = _otpController.text;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('ओटीपी सत्यापन'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-        child: Column(
+        backgroundColor: Colors.white,
+        foregroundColor: AppTheme.textDark,
+        elevation: 0,
+        centerTitle: false,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 20),
-            Text(
-              '${widget.mobile} पर भेजा गया कोड',
-              style: const TextStyle(fontSize: 16, color: AppTheme.textMuted),
-            ),
-            const SizedBox(height: 8),
             const Text(
-              'ओटीपी कोड दर्ज करें',
+              'ओटीपी सत्यापन (Verify OTP)',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.textDark,
               ),
             ),
-            const SizedBox(height: 30),
-
-            // OTP Input
-            TextField(
-              controller: _otpController,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
+            Text(
+              '+91 ${widget.mobile} पर भेजा गया कोड डालें',
               style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 10,
+                fontSize: 12,
+                color: AppTheme.textMuted,
+                fontWeight: FontWeight.normal,
               ),
-              textAlign: TextAlign.center,
-              decoration: InputDecoration(
-                hintText: '123456',
-                hintStyle: const TextStyle(letterSpacing: 8, color: Colors.grey),
-                counterText: '',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 18),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Voice Mic Button for OTP
-            GestureDetector(
-              onTap: _listenForOtp,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(
-                  color: _isListening
-                      ? Colors.red.withOpacity(0.1)
-                      : AppTheme.secondary.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                    color: _isListening ? Colors.red : AppTheme.secondary,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isListening ? Icons.mic : Icons.mic_none,
-                      color: _isListening ? Colors.red : AppTheme.secondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _isListening ? 'सुन रहे हैं... बोलिए' : 'बोलकर ओटीपी डालें',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: _isListening ? Colors.red : AppTheme.secondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 40),
-
-            // Submit Button
-            ElevatedButton(
-              onPressed: _isLoading ? null : _verify,
-              child: _isLoading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text('सत्यापित करें और आगे बढ़ें'),
             ),
           ],
         ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.mark_email_read_outlined,
+                  color: AppTheme.primaryDark,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 28),
+
+              // 6 Individual OTP Digit Boxes backed by hidden TextField
+              GestureDetector(
+                onTap: () => _focusNode.requestFocus(),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(6, (i) {
+                    final hasChar = i < code.length;
+                    final isCurrent = i == code.length;
+                    return Container(
+                      width: 46,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: hasChar ? Colors.white : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: hasChar || isCurrent
+                              ? AppTheme.primaryDark
+                              : AppTheme.border,
+                          width: hasChar || isCurrent ? 1.8 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        hasChar ? code[i] : '•',
+                        style: TextStyle(
+                          fontSize: hasChar ? 22 : 20,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              hasChar ? AppTheme.textDark : AppTheme.textMuted,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+
+              // Hidden input capturing keyboard typing
+              SizedBox(
+                height: 1,
+                width: 1,
+                child: TextField(
+                  controller: _otpController,
+                  focusNode: _focusNode,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    counterText: '',
+                  ),
+                  onChanged: (v) {
+                    setState(() {});
+                    if (v.length == 6) {
+                      _focusNode.unfocus();
+                    }
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // Circular Amber Voice Mic
+              GestureDetector(
+                onTap: _listenForOtp,
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: _isListening ? AppTheme.error : AppTheme.secondary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color:
+                            (_isListening ? AppTheme.error : AppTheme.secondary)
+                                .withOpacity(0.26),
+                        blurRadius: 16,
+                        spreadRadius: 3,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    _isListening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _isListening
+                    ? 'सुन रहे हैं... बोलें'
+                    : 'माइक दबाकर 6-अंकों का कोड बोलें',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: _isListening ? AppTheme.error : AppTheme.textMuted,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Resend Countdown
+              TextButton.icon(
+                onPressed: _resendSeconds == 0 ? _resendOtp : null,
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: Text(
+                  _resendSeconds > 0
+                      ? 'पुनः भेजें (Resend) 00:${_resendSeconds.toString().padLeft(2, '0')} में'
+                      : 'पुनः भेजें (Resend OTP)',
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // Verify Button
+              ElevatedButton.icon(
+                onPressed: _isLoading ? null : _verify,
+                icon: _isLoading
+                    ? const SizedBox.shrink()
+                    : const Icon(Icons.verified_user_outlined, size: 20),
+                label: _isLoading
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: Colors.white),
+                      )
+                    : const Text(
+                        'सत्यापित करें (Verify)',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Demo OTP: 123456',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+              ),
+            ],
+          ),
         ),
       ),
     );

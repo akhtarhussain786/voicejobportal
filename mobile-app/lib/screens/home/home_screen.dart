@@ -23,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   final SttService _stt = SttService();
+  final TextEditingController _searchController = TextEditingController();
   bool _isSearchingByVoice = false;
 
   @override
@@ -37,6 +38,12 @@ class _HomeScreenState extends State<HomeScreen> {
         userProfileCity: auth.currentProfile?.city,
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _startVoiceSearch(JobProvider jobProv, AuthProvider auth) async {
@@ -54,6 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
       pauseFor: const Duration(milliseconds: 1000),
       onResult: (words, isFinal) {
         if (!mounted) return;
+        if (words.trim().isNotEmpty) {
+          _searchController.text = words.trim();
+        }
         if (isFinal) {
           setState(() => _isSearchingByVoice = false);
           if (words.trim().isNotEmpty) {
@@ -97,8 +107,34 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return Scaffold(
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('रोज़गार वाणी'),
+        backgroundColor: Colors.white,
+        foregroundColor: AppTheme.textDark,
+        elevation: 0,
+        centerTitle: false,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.work_outline_rounded,
+                  color: AppTheme.primaryDark, size: 18),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'रोज़गार वाणी',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+          ],
+        ),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 12.0),
@@ -109,31 +145,33 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(child: pages[_currentIndex]),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
+        backgroundColor: Colors.white,
         onTap: (index) {
           setState(() => _currentIndex = index);
           if (index == 1) {
             jobProv.fetchMyApplications();
           }
         },
-        selectedItemColor: AppTheme.primary,
+        selectedItemColor: AppTheme.primaryDark,
         unselectedItemColor: AppTheme.textMuted,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        unselectedLabelStyle: const TextStyle(fontSize: 13),
+        selectedLabelStyle:
+            const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+        unselectedLabelStyle: const TextStyle(fontSize: 12),
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.work_outline_rounded, size: 26),
-            activeIcon: Icon(Icons.work_rounded, size: 28),
-            label: 'काम खोजें',
+            icon: Icon(Icons.work_outline_rounded, size: 24),
+            activeIcon: Icon(Icons.work_rounded, size: 26),
+            label: 'नौकरियाँ',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined, size: 26),
-            activeIcon: Icon(Icons.assignment_rounded, size: 28),
-            label: 'मेरे आवेदन',
+            icon: Icon(Icons.assignment_outlined, size: 24),
+            activeIcon: Icon(Icons.assignment_rounded, size: 26),
+            label: 'आवेदन',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded, size: 26),
-            activeIcon: Icon(Icons.person_rounded, size: 28),
-            label: 'प्रोफाइल',
+            icon: Icon(Icons.person_outline_rounded, size: 24),
+            activeIcon: Icon(Icons.person_rounded, size: 26),
+            label: 'प्रोफ़ाइल',
           ),
         ],
       ),
@@ -141,7 +179,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildJobsTab(JobProvider jobProv, AuthProvider auth) {
-    final candidateName = auth.currentProfile?.name ?? 'साथी';
     final candidateSkill = auth.currentProfile?.skill;
     final candidateCity = auth.currentProfile?.city;
 
@@ -152,29 +189,47 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: CustomScrollView(
         slivers: [
-          // Offline Notice Banner
+          // Offline Notice Pill Banner
           if (jobProv.isOffline)
             SliverToBoxAdapter(
               child: Container(
-                color: Colors.amber.shade700,
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
                 child: Row(
                   children: [
-                    const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 20),
+                    const Icon(Icons.wifi_off_rounded,
+                        color: AppTheme.secondary, size: 18),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        'ऑफलाइन मोड: फोन में सहेजी गई नौकरियां दिख रही हैं।',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                        'ऑफ़लाइन मोड — सेव की गई नौकरियाँ दिख रही हैं',
+                        style: TextStyle(
+                          color: Color(0xFF92400E),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ),
                     if (jobProv.pendingQueueCount > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.secondary,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         child: Text(
-                          '${jobProv.pendingQueueCount} कतार में',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black),
+                          '${jobProv.pendingQueueCount}',
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white),
                         ),
                       ),
                   ],
@@ -182,112 +237,96 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-          // Welcome Greeting & Voice Search Bar Card
-          SliverToBoxAdapter(
-            child: Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppTheme.primaryDark, AppTheme.primary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primary.withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'नमस्ते, $candidateName जी! 🙏',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    candidateSkill != null
-                        ? '$candidateCity में $candidateSkill के लिए उपलब्ध काम:'
-                        : 'अपनी मनपसंद नौकरी बोलकर खोजें:',
-                    style: const TextStyle(fontSize: 15, color: Colors.white70),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Voice Search Touch Bar
-                  GestureDetector(
-                    onTap: () => _startVoiceSearch(jobProv, auth),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isSearchingByVoice ? Icons.mic : Icons.mic_none,
-                            color: _isSearchingByVoice ? Colors.red : AppTheme.primary,
-                            size: 26,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _isSearchingByVoice
-                                  ? 'सुन रहे हैं... बोलिए...'
-                                  : (jobProv.activeVoiceSearchQuery != null
-                                      ? 'खोज: "${jobProv.activeVoiceSearchQuery}"'
-                                      : 'बोलकर खोजें (जैसे: "पटना में ड्राइवर")'),
-                              style: TextStyle(
-                                fontSize: 15,
-                                color: _isSearchingByVoice ? Colors.red : AppTheme.textDark,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (jobProv.activeVoiceSearchQuery != null)
-                            IconButton(
-                              icon: const Icon(Icons.clear, color: Colors.grey, size: 20),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              onPressed: () => jobProv.clearVoiceSearch(),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Header title for list
+          // Rounded Voice + Text Search Bar
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 4.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    jobProv.activeVoiceSearchQuery != null
-                        ? 'खोज के परिणाम (${jobProv.jobs.length})'
-                        : 'आपके हुनर के अनुसार नौकरियां (${jobProv.matchedJobs.length})',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark,
-                    ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.only(left: 14, right: 6, top: 4, bottom: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: _isSearchingByVoice
+                        ? AppTheme.secondary
+                        : AppTheme.border,
                   ),
-                ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search_rounded,
+                        color: AppTheme.textMuted, size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (val) {
+                          if (val.trim().isNotEmpty) {
+                            jobProv.searchByVoice(
+                              val.trim(),
+                              userSkill: candidateSkill,
+                              userCity: candidateCity,
+                            );
+                          } else {
+                            jobProv.clearVoiceSearch();
+                          }
+                        },
+                        decoration: InputDecoration(
+                          hintText: _isSearchingByVoice
+                              ? 'सुन रहे हैं... बोलिए...'
+                              : 'पटना में ड्राइवर का काम चाहिए',
+                          hintStyle: TextStyle(
+                            fontSize: 13.5,
+                            color: _isSearchingByVoice
+                                ? AppTheme.secondary
+                                : AppTheme.textMuted,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (_searchController.text.isNotEmpty ||
+                        jobProv.activeVoiceSearchQuery != null)
+                      IconButton(
+                        icon: const Icon(Icons.clear_rounded,
+                            size: 18, color: AppTheme.textMuted),
+                        onPressed: () {
+                          _searchController.clear();
+                          jobProv.clearVoiceSearch();
+                          setState(() {});
+                        },
+                      ),
+                    GestureDetector(
+                      onTap: () => _startVoiceSearch(jobProv, auth),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _isSearchingByVoice
+                              ? AppTheme.error
+                              : AppTheme.secondary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _isSearchingByVoice
+                              ? Icons.graphic_eq_rounded
+                              : Icons.mic_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -295,7 +334,8 @@ class _HomeScreenState extends State<HomeScreen> {
           // Jobs List View
           if (jobProv.isLoading)
             const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+              child: Center(
+                  child: CircularProgressIndicator(color: AppTheme.primaryDark)),
             )
           else if (jobProv.matchedJobs.isEmpty)
             SliverFillRemaining(
@@ -303,14 +343,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.search_off_rounded, size: 64, color: Colors.grey),
+                    const Icon(Icons.search_off_rounded,
+                        size: 60, color: Colors.grey),
                     const SizedBox(height: 12),
-                    const Text('कोई नौकरी नहीं मिली', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text('कोई नौकरी नहीं मिली',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
-                    const Text('माइक दबाकर किसी और शहर या काम का नाम बोलें', style: TextStyle(color: Colors.grey)),
+                    const Text(
+                      'माइक दबाकर किसी और शहर या काम का नाम बोलें',
+                      style: TextStyle(color: AppTheme.textMuted),
+                    ),
                     const SizedBox(height: 16),
                     ElevatedButton(
-                      onPressed: () => jobProv.fetchJobs(),
+                      onPressed: () {
+                        _searchController.clear();
+                        jobProv.fetchJobs();
+                      },
                       child: const Text('सभी नौकरियां देखें'),
                     ),
                   ],
@@ -327,7 +376,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => JobDetailScreen(job: job)),
+                        MaterialPageRoute(
+                            builder: (_) => JobDetailScreen(job: job)),
                       );
                     },
                     onApply: () => _showApplyDialog(job, jobProv),

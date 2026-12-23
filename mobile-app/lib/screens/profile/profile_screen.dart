@@ -5,7 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/storage_service.dart';
 import '../../services/tts_service.dart';
 import '../../widgets/speaker_button.dart';
-import '../auth/login_screen.dart';
+import '../auth/welcome_screen.dart';
 import '../onboarding/voice_onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -165,7 +165,7 @@ class ProfileScreen extends StatelessWidget {
               if (context.mounted) {
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  MaterialPageRoute(builder: (_) => const WelcomeScreen()),
                   (route) => false,
                 );
               }

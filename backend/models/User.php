@@ -35,6 +35,18 @@ class User {
         ]);
     }
 
+    public static function createWithPassword(array $data): int {
+        $insertData = [
+            'name'     => $data['name'] ?? null,
+            'email'    => !empty($data['email']) ? $data['email'] : null,
+            'mobile'   => $data['mobile'],
+            'password' => !empty($data['password']) ? password_hash($data['password'], PASSWORD_BCRYPT) : null,
+            'role'     => $data['role'] ?? 'seeker',
+            'status'   => $data['status'] ?? 'active',
+        ];
+        return (int)Database::insert('users', $insertData);
+    }
+
     public static function createAdminOrSubadmin(array $data): int {
         $insertData = [
             'name'     => $data['name'] ?? null,

@@ -15,69 +15,39 @@ class JobCard extends StatelessWidget {
     required this.onApply,
   });
 
-  IconData _getCategoryIcon(String? slug) {
-    switch (slug) {
-      case 'driver':
-        return Icons.drive_eta_rounded;
-      case 'welder':
-        return Icons.hardware_rounded;
-      case 'cook':
-        return Icons.restaurant_rounded;
-      case 'mason':
-        return Icons.foundation_rounded;
-      case 'electrician':
-        return Icons.electric_bolt_rounded;
-      case 'guard':
-        return Icons.shield_rounded;
-      case 'plumber':
-        return Icons.plumbing_rounded;
-      case 'carpenter':
-        return Icons.carpenter_rounded;
-      case 'delivery-boy':
-        return Icons.two_wheeler_rounded;
-      default:
-        return Icons.work_rounded;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: job.featured ? AppTheme.secondary.withOpacity(0.5) : AppTheme.border,
-          width: job.featured ? 1.5 : 1.0,
+        border: Border.all(
+          color: job.featured
+              ? AppTheme.secondary.withOpacity(0.5)
+              : AppTheme.border,
+          width: job.featured ? 1.4 : 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header: Skill Icon + Job Title + Speaker Play Button
+              // Title + Speaker Button
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      _getCategoryIcon(job.categorySlug),
-                      color: AppTheme.primary,
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,84 +55,85 @@ class JobCard extends StatelessWidget {
                         Text(
                           job.title,
                           style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.textDark,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          job.companyName ?? 'प्रतिष्ठित कंपनी',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: AppTheme.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.business_rounded,
+                                size: 14, color: AppTheme.textMuted),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                job.companyName ?? 'प्रतिष्ठित कंपनी',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.textMuted,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  // Read Aloud Speaker Button
-                  SpeakerButton(textToSpeak: job.toReadAloudHindi()),
+                  const SizedBox(width: 8),
+                  SpeakerButton(textToSpeak: job.toReadAloudHindi(), size: 22),
                 ],
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // Badges: Location, Shift, Vacancies
+              // Skill & City Pills
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  _buildTag(Icons.location_on_rounded, job.city),
-                  _buildTag(Icons.access_time_rounded, '${job.shift} पाली'),
-                  _buildTag(Icons.people_outline_rounded, '${job.vacancies} पद खाली'),
-                  if (job.experienceRequired > 0)
-                    _buildTag(Icons.star_outline_rounded, '${job.experienceRequired} साल अनुभव'),
+                  if (job.categoryName != null && job.categoryName!.isNotEmpty)
+                    _buildTag(Icons.work_outline_rounded, job.categoryName!,
+                        isPrimary: true),
+                  _buildTag(Icons.location_on_outlined, job.city),
                 ],
               ),
 
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // Bottom: Salary + Apply Button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'महीने का वेतन:',
-                        style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-                      ),
-                      Text(
-                        job.formattedSalary(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryDark,
-                        ),
-                      ),
-                    ],
+              // Salary Line
+              Text(
+                '${job.formattedSalary()} / माह',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.primaryDark,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Full-width Apply Button
+              ElevatedButton.icon(
+                onPressed: onApply,
+                icon: const Icon(Icons.send_rounded, size: 17),
+                label: const Text(
+                  'Apply करें',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  ElevatedButton.icon(
-                    onPressed: onApply,
-                    icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
-                    label: const Text('आवेदन करें'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(130, 46),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -171,25 +142,30 @@ class JobCard extends StatelessWidget {
     );
   }
 
-  Widget _buildTag(IconData icon, String text) {
+  Widget _buildTag(IconData icon, String label, {bool isPrimary = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppTheme.background,
+        color: isPrimary
+            ? AppTheme.primary.withOpacity(0.08)
+            : const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppTheme.textMuted),
-          const SizedBox(width: 4),
+          Icon(
+            icon,
+            size: 13,
+            color: isPrimary ? AppTheme.primaryDark : AppTheme.textMuted,
+          ),
+          const SizedBox(width: 5),
           Text(
-            text,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textDark,
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: isPrimary ? AppTheme.primaryDark : AppTheme.textDark,
             ),
           ),
         ],
