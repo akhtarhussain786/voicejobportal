@@ -24,13 +24,13 @@ class JobCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: job.featured
-              ? AppTheme.secondary.withOpacity(0.5)
+              ? AppTheme.secondary.withValues(alpha: 0.5)
               : AppTheme.border,
           width: job.featured ? 1.4 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -147,7 +147,7 @@ class JobCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isPrimary
-            ? AppTheme.primary.withOpacity(0.08)
+            ? AppTheme.primary.withValues(alpha: 0.08)
             : const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(8),
       ),

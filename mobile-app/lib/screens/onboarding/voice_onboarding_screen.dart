@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../services/tts_service.dart';
 import '../home/home_screen.dart';
@@ -22,6 +23,8 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final onboarding =
           Provider.of<OnboardingProvider>(context, listen: false);
+      // Let the provider refresh the local profile cache on success.
+      onboarding.attachAuth(Provider.of<AuthProvider>(context, listen: false));
       onboarding.startVoiceOnboarding();
     });
   }
@@ -48,8 +51,11 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
     final currentQ = onboarding.currentQuestion;
     final progress =
         (onboarding.currentQuestionIndex + 1) / onboarding.totalQuestions;
-    final isManual = _showInlineTextMode ||
-        onboarding.state == OnboardingStepState.manualFallback;
+    final isFailed = onboarding.state == OnboardingStepState.failed;
+    final isProcessing = onboarding.state == OnboardingStepState.processing;
+    final isManual = !isFailed &&
+        (_showInlineTextMode ||
+            onboarding.state == OnboardingStepState.manualFallback);
     final isConfirming =
         !isManual && onboarding.state == OnboardingStepState.confirmingAnswer;
     final isListening =
@@ -113,12 +119,16 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
               child: SingleChildScrollView(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                child: isConfirming
-                    ? _buildConfirmView(onboarding, currentQ)
-                    : isManual
-                        ? _buildManualFallbackView(onboarding, currentQ)
-                        : _buildListeningView(
-                            onboarding, currentQ, isListening),
+                child: isFailed
+                    ? _buildFailedView(onboarding)
+                    : isProcessing
+                        ? _buildProcessingView()
+                        : isConfirming
+                            ? _buildConfirmView(onboarding, currentQ)
+                            : isManual
+                                ? _buildManualFallbackView(onboarding, currentQ)
+                                : _buildListeningView(
+                                    onboarding, currentQ, isListening),
               ),
             ),
           ],
@@ -146,7 +156,7 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
             border: Border.all(color: AppTheme.border),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -161,7 +171,7 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withOpacity(0.1),
+                    color: AppTheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Row(
@@ -240,7 +250,7 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.secondary.withOpacity(isListening ? 0.35 : 0.2),
+                  color: AppTheme.secondary.withValues(alpha: isListening ? 0.35 : 0.2),
                   blurRadius: isListening ? 24 : 14,
                   spreadRadius: isListening ? 8 : 2,
                 ),
@@ -256,23 +266,9 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
 
         const SizedBox(height: 16),
 
-        // Waveform bars when listening
+        // Live waveform bars reacting to the real microphone sound level.
         if (isListening) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(7, (idx) {
-              final heights = [12.0, 22.0, 30.0, 18.0, 28.0, 20.0, 12.0];
-              return Container(
-                width: 4,
-                height: heights[idx],
-                margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                decoration: BoxDecoration(
-                  color: AppTheme.secondary,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              );
-            }),
-          ),
+          _buildWaveform(onboarding.soundLevel),
           const SizedBox(height: 10),
         ],
 
@@ -307,6 +303,115 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
     );
   }
 
+  // Live microphone waveform. speech_to_text reports sound level roughly in
+  // the 0..~10 range on Android; we clamp and normalise so bars breathe with
+  // the user's voice instead of sitting at fixed heights.
+  Widget _buildWaveform(double level) {
+    final norm = (level.abs() / 10.0).clamp(0.0, 1.0);
+    const baseHeights = [10.0, 16.0, 24.0, 30.0, 24.0, 16.0, 10.0];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(baseHeights.length, (idx) {
+        final base = baseHeights[idx];
+        final height = (base * 0.45) + (base * norm * 1.5);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          width: 4,
+          height: height.clamp(5.0, 46.0),
+          margin: const EdgeInsets.symmetric(horizontal: 2.5),
+          decoration: BoxDecoration(
+            color: AppTheme.secondary,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        );
+      }),
+    );
+  }
+
+  // Shown while the completed profile is being saved to the server.
+  Widget _buildProcessingView() {
+    return const Padding(
+      padding: EdgeInsets.only(top: 80),
+      child: Column(
+        children: [
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryDark),
+            ),
+          ),
+          SizedBox(height: 24),
+          Text(
+            'आपका प्रोफाइल तैयार हो रहा है...',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Shown when the final profile save fails; answers are preserved so the
+  // user can retry without re-recording everything.
+  Widget _buildFailedView(OnboardingProvider onboarding) {
+    return Column(
+      children: [
+        const SizedBox(height: 40),
+        Container(
+          width: 72,
+          height: 72,
+          decoration: const BoxDecoration(
+            color: Color(0xFFFEE2E2),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.cloud_off_rounded,
+              color: AppTheme.error, size: 36),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'प्रोफ़ाइल सेव नहीं हो पाई',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textDark,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          onboarding.submissionError ??
+              'कृपया इंटरनेट जाँचकर दोबारा कोशिश करें।',
+          style: const TextStyle(fontSize: 14, color: AppTheme.textMuted),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 28),
+        ElevatedButton.icon(
+          onPressed: () => onboarding.retrySubmission(),
+          icon: const Icon(Icons.refresh_rounded, size: 20),
+          label: const Text(
+            'दोबारा कोशिश करें',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryDark,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size.fromHeight(54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   // Screen 11: Confirmation View ("आपने कहा: X, सही है?")
   Widget _buildConfirmView(
     OnboardingProvider onboarding,
@@ -319,7 +424,7 @@ class _VoiceOnboardingScreenState extends State<VoiceOnboardingScreen> {
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-            color: AppTheme.primary.withOpacity(0.1),
+            color: AppTheme.primary.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: const Icon(

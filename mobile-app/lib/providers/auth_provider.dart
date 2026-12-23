@@ -16,6 +16,9 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _currentUser;
   SeekerProfileModel? _currentProfile;
   String? _pendingMobile;
+  // Dev-mode OTP surfaced by the backend only when OTP_DEV_MODE is on
+  // (forced off in production), so the UI shows it only when present.
+  String? _devOtpHint;
   late final Future<void> _initFuture;
 
   // Role the user is signing in as ('seeker' | 'recruiter').
@@ -27,6 +30,7 @@ class AuthProvider extends ChangeNotifier {
   UserModel? get currentUser => _currentUser;
   SeekerProfileModel? get currentProfile => _currentProfile;
   String? get pendingMobile => _pendingMobile;
+  String? get devOtpHint => _devOtpHint;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
 
   String get selectedRole => _selectedRole;
@@ -235,6 +239,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       final res = await _apiService.sendOtp(mobile, role: _selectedRole);
       if (res['status'] == 'success') {
+        final data = res['data'];
+        _devOtpHint =
+            (data is Map && data['dev_otp'] != null) ? '${data['dev_otp']}' : null;
         _status = AuthStatus.unauthenticated;
         notifyListeners();
         return true;
@@ -285,6 +292,13 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  // 3a. Set profile locally from an already-fetched model (no extra API call).
+  Future<void> setProfileLocal(SeekerProfileModel profile) async {
+    _currentProfile = profile;
+    await StorageService.saveProfile(profile);
+    notifyListeners();
   }
 
   // 3. Update Profile Data

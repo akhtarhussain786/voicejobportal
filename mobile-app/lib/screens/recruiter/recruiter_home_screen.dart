@@ -105,7 +105,7 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
           setState(() => _index = i);
           if (i == 2) context.read<RecruiterProvider>().loadApplicants();
         },
-        indicatorColor: AppTheme.recruiter.withOpacity(0.15),
+        indicatorColor: AppTheme.recruiter.withValues(alpha: 0.15),
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.dashboard_outlined),
@@ -195,7 +195,7 @@ class _DashboardTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppTheme.recruiter.withOpacity(0.08),
+              color: AppTheme.recruiter.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -246,7 +246,7 @@ class _StatCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, color: color, size: 22),
           ),
@@ -483,7 +483,7 @@ class _StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
+          color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(20)),
       child: Text(_labels[status] ?? status,
           style: TextStyle(
@@ -546,7 +546,7 @@ class _ApplicantCard extends StatelessWidget {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppTheme.recruiter.withOpacity(0.12),
+                backgroundColor: AppTheme.recruiter.withValues(alpha: 0.12),
                 child: Text(
                   applicant.name.isNotEmpty ? applicant.name[0] : '?',
                   style: const TextStyle(
@@ -764,7 +764,7 @@ class _ProfileTab extends StatelessWidget {
         Center(
           child: CircleAvatar(
             radius: 42,
-            backgroundColor: AppTheme.recruiter.withOpacity(0.12),
+            backgroundColor: AppTheme.recruiter.withValues(alpha: 0.12),
             child: const Icon(Icons.business,
                 size: 42, color: AppTheme.recruiter),
           ),
@@ -780,7 +780,7 @@ class _ProfileTab extends StatelessWidget {
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-                color: AppTheme.success.withOpacity(0.12),
+                color: AppTheme.success.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20)),
             child: const Text('सत्यापित रिक्रूटर',
                 style: TextStyle(
@@ -855,7 +855,7 @@ class _PendingView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                    color: AppTheme.warning.withOpacity(0.12),
+                    color: AppTheme.warning.withValues(alpha: 0.12),
                     shape: BoxShape.circle),
                 child: const Icon(Icons.hourglass_top_rounded,
                     size: 64, color: AppTheme.warning),

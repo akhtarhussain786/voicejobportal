@@ -122,6 +122,14 @@ return [
         'rate_limit_window' => (int)env('OTP_RATE_LIMIT_WINDOW_SECONDS', 600), // 10 mins
     ],
 
+    'push' => [
+        // Firebase Cloud Messaging (HTTP v1). Leave blank to disable push
+        // dispatch (in-app notifications still work). Provide the Firebase
+        // project id and the absolute path to a service-account JSON file.
+        'fcm_project_id' => (string)env('FCM_PROJECT_ID', ''),
+        'fcm_credentials' => (string)env('FCM_CREDENTIALS_PATH', ''),
+    ],
+
     'upload' => [
         'max_bytes' => (int)env('UPLOAD_MAX_BYTES', 5242880), // 5MB
         'allowed_mimes' => explode(',', (string)env('UPLOAD_ALLOWED_MIME', 'image/jpeg,image/png,image/webp,image/jpg')),
