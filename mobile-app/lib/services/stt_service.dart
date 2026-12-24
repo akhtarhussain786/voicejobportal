@@ -12,18 +12,19 @@ class SttService {
   bool _isListening = false;
   Future<bool>? _initFuture;
 
-  // Resolved at init: the best locale the device actually supports for Hindi.
-  // Falls back to a plain 'hi' match, then to the system default (null) so
-  // recognition still works on phones without the hi_IN offline pack.
   String? _resolvedLocaleId;
+  String? _resolvedEnglishLocaleId;
+  String? _lastErrorMessage;
 
   String? get resolvedLocaleId => _resolvedLocaleId;
+  String? get lastErrorMessage => _lastErrorMessage;
 
   int _sessionId = 0;
   bool _sessionCompleted = false;
   String _lastWords = '';
   Function(String recognizedWords, bool isFinal)? _activeOnResult;
   VoidCallback? _activeOnDoneWithoutResult;
+  Function(String message)? _activeOnError;
 
   bool get isListening => _isListening;
   bool get isAvailable => _isInitialized;
@@ -35,10 +36,9 @@ class SttService {
   }
 
   Future<bool> _performInit() async {
+    _lastErrorMessage = null;
     try {
       _isInitialized = await _speechToText.initialize(
-        // A longer final timeout prevents the recognizer from cutting off
-        // slow or hesitant speakers before they finish the answer.
         finalTimeout: const Duration(seconds: 2),
         options: [SpeechToText.androidNoBluetooth],
         onError: (val) {
@@ -46,11 +46,11 @@ class SttService {
             debugPrint('[STT] error: ${val.errorMsg} (permanent: ${val.permanent})');
           }
           _isListening = false;
-          // Only surface "no result" for genuinely unrecoverable errors.
-          // Transient errors (no_match / speech_timeout) are reported by the
-          // engine as errors but should just lead to a gentle retry.
+          final msg = _mapErrorToFriendlyMessage(val.errorMsg);
+          _lastErrorMessage = msg;
           if (!_sessionCompleted) {
             _sessionCompleted = true;
+            _activeOnError?.call(msg);
             _activeOnDoneWithoutResult?.call();
           }
         },
@@ -70,33 +70,53 @@ class SttService {
         },
       );
       if (_isInitialized) {
-        await _resolveHindiLocale();
+        await _resolveLocales();
       } else {
         _initFuture = null;
+        final hasPerm = await _speechToText.hasPermission;
+        _lastErrorMessage = hasPerm
+            ? 'इस डिवाइस पर वॉइस पहचान उपलब्ध नहीं है। (Speech recognition unavailable)'
+            : 'माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया Settings से Mic permission दें।';
       }
       return _isInitialized;
     } catch (e) {
       _isInitialized = false;
       _initFuture = null;
+      _lastErrorMessage =
+          'वॉइस सेवा शुरू करने में समस्या हुई। कृपया दोबारा कोशिश करें।';
       return false;
     }
   }
 
-  /// Pick the best locale the device actually supports for Hindi speech input.
-  /// Preference: exact hi_IN → any Hindi ('hi*') → system default → null.
-  Future<void> _resolveHindiLocale() async {
+  String _mapErrorToFriendlyMessage(String errorMsg) {
+    final lower = errorMsg.toLowerCase();
+    if (lower.contains('permission')) {
+      return 'माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया Settings से Mic permission दें।';
+    }
+    if (lower.contains('network')) {
+      return 'इंटरनेट कनेक्शन की समस्या है। कृपया नेटवर्क जांचें।';
+    }
+    if (lower.contains('no_match') || lower.contains('speech_timeout')) {
+      return 'आवाज़ साफ़ नहीं सुनाई दी। कृपया माइक के पास साफ़ बोलें।';
+    }
+    if (lower.contains('busy')) {
+      return 'माइक्रोफ़ोन अभी व्यस्त है। कृपया एक पल बाद कोशिश करें।';
+    }
+    return 'आवाज़ पहचानने में समस्या हुई। कृपया पुनः प्रयास करें।';
+  }
+
+  /// Pick best Hindi & English locales supported by the device.
+  Future<void> _resolveLocales() async {
     try {
       final locales = await _speechToText.locales();
       String norm(String s) => s.toLowerCase().replaceAll('-', '_');
 
-      // 1. Exact Hindi (India)
       for (final l in locales) {
         if (norm(l.localeId) == 'hi_in') {
           _resolvedLocaleId = l.localeId;
           break;
         }
       }
-      // 2. Any Hindi variant
       if (_resolvedLocaleId == null) {
         for (final l in locales) {
           if (norm(l.localeId).startsWith('hi')) {
@@ -105,38 +125,52 @@ class SttService {
           }
         }
       }
-      // 3. System default, else null (platform default)
+      for (final l in locales) {
+        if (norm(l.localeId) == 'en_in') {
+          _resolvedEnglishLocaleId = l.localeId;
+          break;
+        }
+      }
+      if (_resolvedEnglishLocaleId == null) {
+        for (final l in locales) {
+          if (norm(l.localeId).startsWith('en')) {
+            _resolvedEnglishLocaleId = l.localeId;
+            break;
+          }
+        }
+      }
       if (_resolvedLocaleId == null) {
         final sys = await _speechToText.systemLocale();
         _resolvedLocaleId = sys?.localeId;
       }
 
       if (kDebugMode) {
-        debugPrint('[STT] resolved locale: ${_resolvedLocaleId ?? "(platform default)"}'
-            ' from ${locales.length} available');
+        debugPrint('[STT] resolved hi=${_resolvedLocaleId ?? "(default)"} en=${_resolvedEnglishLocaleId ?? "(default)"}');
       }
     } catch (e) {
-      // Leave as null → platform default locale.
       if (kDebugMode) debugPrint('[STT] locale resolution failed: $e');
     }
   }
 
-  /// Start voice recognition using the best available Hindi locale.
+  /// Start voice recognition. [localePreference] can be 'hi' (default, handles Hindi/Hinglish) or 'en'.
   Future<void> listen({
     required Function(String recognizedWords, bool isFinal) onResult,
     Function(double soundLevel)? onSoundLevel,
     bool Function(String words)? stopEarlyWhen,
     VoidCallback? onDoneWithoutResult,
+    Function(String message)? onError,
+    String localePreference = 'hi',
     ListenMode listenMode = ListenMode.confirmation,
     Duration listenDuration = const Duration(seconds: 7),
     Duration pauseFor = const Duration(milliseconds: 1100),
   }) async {
-    // Stop TTS immediately so the microphone does not pick up app speech
     await TtsService().stop();
 
     if (!_isInitialized) {
       final available = await init();
       if (!available) {
+        onError?.call(_lastErrorMessage ??
+            'माइक्रोफ़ोन या वॉइस सेवा उपलब्ध नहीं है।');
         onDoneWithoutResult?.call();
         return;
       }
@@ -150,20 +184,23 @@ class SttService {
     final currentSession = ++_sessionId;
     _sessionCompleted = false;
     _lastWords = '';
+    _lastErrorMessage = null;
     _activeOnResult = onResult;
     _activeOnDoneWithoutResult = onDoneWithoutResult;
+    _activeOnError = onError;
     _isListening = true;
 
+    final targetLocale = localePreference == 'en'
+        ? (_resolvedEnglishLocaleId ?? _resolvedLocaleId)
+        : _resolvedLocaleId;
+
     await _speechToText.listen(
-      // Use the locale the device actually supports; null = platform default.
-      localeId: _resolvedLocaleId,
+      localeId: targetLocale,
       listenFor: listenDuration,
       pauseFor: pauseFor,
       listenOptions: SpeechListenOptions(
         listenMode: listenMode,
         partialResults: true,
-        // Do NOT abort the whole session on a transient engine error
-        // (e.g. a brief no-match); let it keep listening for the real answer.
         cancelOnError: false,
         autoPunctuation: false,
       ),
@@ -217,6 +254,7 @@ class SttService {
     _sessionCompleted = true;
     _activeOnResult = null;
     _activeOnDoneWithoutResult = null;
+    _activeOnError = null;
     if (_isListening) {
       _isListening = false;
       await _speechToText.cancel();

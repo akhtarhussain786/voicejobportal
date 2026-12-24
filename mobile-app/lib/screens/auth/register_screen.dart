@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/voice_form_parser.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/server_settings_dialog.dart';
+import '../../widgets/voice_form_fill_card.dart';
 import '../home/home_screen.dart';
 import '../recruiter/recruiter_home_screen.dart';
 import 'login_screen.dart';
@@ -73,6 +75,116 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Color get _accent =>
       _role == 'recruiter' ? AppTheme.recruiter : AppTheme.primaryDark;
+
+  Future<void> _applyVoiceFields(VoiceFormFields fields) async {
+    final Map<String, ({TextEditingController ctrl, String newVal})> candidates = {
+      if (fields.name != null) 'Name': (ctrl: _nameController, newVal: fields.name!),
+      if (fields.mobile != null)
+        'Mobile': (ctrl: _mobileController, newVal: fields.mobile!),
+      if (fields.email != null)
+        'Email': (ctrl: _emailController, newVal: fields.email!),
+      if (_role == 'seeker' && fields.address != null)
+        'City / Address': (ctrl: _cityController, newVal: fields.address!),
+      if (_role == 'seeker' && fields.skill != null)
+        'Skill': (ctrl: _skillController, newVal: fields.skill!),
+      if (_role == 'seeker' && fields.experienceYears != null)
+        'Experience': (
+          ctrl: _expController,
+          newVal: fields.experienceYears!.toString()
+        ),
+      if (_role == 'seeker' && fields.expectedSalary != null)
+        'Expected Salary': (
+          ctrl: _salaryController,
+          newVal: fields.expectedSalary.toString()
+        ),
+      if (_role == 'recruiter' && fields.company != null)
+        'Company': (ctrl: _companyController, newVal: fields.company!),
+    };
+
+    final conflicts = <String, ({TextEditingController ctrl, String oldVal, String newVal})>{};
+    int autoFilledCount = 0;
+
+    setState(() {
+      candidates.forEach((label, entry) {
+        final existing = entry.ctrl.text.trim();
+        final isDefaultExp = label == 'Experience' && existing == '0';
+        if (existing.isEmpty || isDefaultExp) {
+          entry.ctrl.text = entry.newVal;
+          autoFilledCount++;
+        } else if (existing.toLowerCase() != entry.newVal.toLowerCase()) {
+          conflicts[label] = (
+            ctrl: entry.ctrl,
+            oldVal: existing,
+            newVal: entry.newVal,
+          );
+        }
+      });
+    });
+
+    if (conflicts.isNotEmpty && mounted) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Update Existing Fields?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'You already entered values for these fields. Replace them with voice input?',
+                style: TextStyle(fontSize: 13.5),
+              ),
+              const SizedBox(height: 12),
+              ...conflicts.entries.map(
+                (e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '• ${e.key}: "${e.value.oldVal}" → "${e.value.newVal}"',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Keep Existing'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirm == true && mounted) {
+        setState(() {
+          conflicts.forEach((_, item) {
+            item.ctrl.text = item.newVal;
+            autoFilledCount++;
+          });
+        });
+      }
+    }
+
+    if (autoFilledCount > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$autoFilledCount फ़ील्ड आवाज़ से भर दिए गए! कृपया जांच लें।'),
+          backgroundColor: AppTheme.primaryDark,
+        ),
+      );
+    }
+  }
 
   Future<void> _submit() async {
     setState(() {
@@ -216,6 +328,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                // Smart Voice Auto-Fill Card
+                VoiceFormFillCard(
+                  accentColor: _accent,
+                  onFieldsExtracted: _applyVoiceFields,
                 ),
                 const SizedBox(height: 18),
 
