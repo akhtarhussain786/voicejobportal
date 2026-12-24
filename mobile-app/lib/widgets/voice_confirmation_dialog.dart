@@ -92,7 +92,7 @@ class _VoiceConfirmationDialogState extends State<VoiceConfirmationDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppTheme.primary.withOpacity(0.12),
+              color: AppTheme.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.record_voice_over_rounded, color: AppTheme.primary),
@@ -119,7 +119,7 @@ class _VoiceConfirmationDialogState extends State<VoiceConfirmationDialog> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: _isListening
-                  ? Colors.red.withOpacity(0.1)
+                  ? Colors.red.withValues(alpha: 0.1)
                   : AppTheme.background,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(

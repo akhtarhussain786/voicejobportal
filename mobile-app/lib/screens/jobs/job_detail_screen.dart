@@ -59,7 +59,7 @@ class JobDetailScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.1),
+                  color: AppTheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Row(
@@ -160,7 +160,7 @@ class JobDetailScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+                  border: Border.all(color: AppTheme.primary.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   children: [
@@ -253,7 +253,7 @@ class JobDetailScreen extends StatelessWidget {
           border: const Border(top: BorderSide(color: AppTheme.border)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 10,
               offset: const Offset(0, -4),
             ),
@@ -288,7 +288,7 @@ class JobDetailScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: highlight
-            ? AppTheme.primary.withOpacity(0.08)
+            ? AppTheme.primary.withValues(alpha: 0.08)
             : const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(8),
       ),

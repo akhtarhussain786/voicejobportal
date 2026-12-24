@@ -543,7 +543,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: (_isListening
                                         ? AppTheme.error
                                         : AppTheme.secondary)
-                                    .withOpacity(0.28),
+                                    .withValues(alpha: 0.28),
                                 blurRadius: 18,
                                 spreadRadius: 4,
                               ),
@@ -761,7 +761,7 @@ class _RoleOption extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
         decoration: BoxDecoration(
-          color: selected ? color.withOpacity(0.08) : Colors.white,
+          color: selected ? color.withValues(alpha: 0.08) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? color : AppTheme.border,

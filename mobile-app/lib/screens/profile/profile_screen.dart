@@ -8,8 +8,21 @@ import '../../widgets/speaker_button.dart';
 import '../auth/welcome_screen.dart';
 import '../onboarding/voice_onboarding_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late double _voiceSpeed;
+
+  @override
+  void initState() {
+    super.initState();
+    _voiceSpeed = StorageService.getVoiceSpeed();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +47,7 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 40,
-                  backgroundColor: AppTheme.primary.withOpacity(0.15),
+                  backgroundColor: AppTheme.primary.withValues(alpha: 0.15),
                   child: Text(
                     (profile?.name?.isNotEmpty ?? false)
                         ? profile!.name![0].toUpperCase()
@@ -138,14 +151,17 @@ class ProfileScreen extends StatelessWidget {
                     const Text('धीमी'),
                     Expanded(
                       child: Slider(
-                        value: StorageService.getVoiceSpeed(),
+                        value: _voiceSpeed,
                         min: 0.3,
                         max: 0.7,
                         activeColor: AppTheme.primary,
-                        onChanged: (val) async {
+                        onChanged: (val) {
+                          setState(() => _voiceSpeed = val);
+                        },
+                        onChangeEnd: (val) async {
                           await StorageService.saveVoiceSpeed(val);
-                          TtsService().init();
-                          (context as Element).markNeedsBuild();
+                          await TtsService().init();
+                          TtsService().speak('आवाज़ की गति ऐसी होगी।');
                         },
                       ),
                     ),

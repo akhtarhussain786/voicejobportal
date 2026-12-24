@@ -342,10 +342,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppTheme.error.withOpacity(0.08),
+                      color: AppTheme.error.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       border:
-                          Border.all(color: AppTheme.error.withOpacity(0.4)),
+                          Border.all(color: AppTheme.error.withValues(alpha: 0.4)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,7 +594,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppTheme.primary.withOpacity(0.1)
+                                ? AppTheme.primary.withValues(alpha: 0.1)
                                 : Colors.white,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(

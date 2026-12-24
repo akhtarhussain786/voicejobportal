@@ -14,6 +14,7 @@ enum OnboardingStepState {
   processing,
   manualFallback,
   completed,
+  failed,
 }
 
 class OnboardingProvider extends ChangeNotifier {
@@ -30,6 +31,12 @@ class OnboardingProvider extends ChangeNotifier {
   double _soundLevel = 0.0;
   bool _isAutoFlowActive = false;
   Timer? _silenceTimer;
+  String? _submissionError;
+
+  // Optional AuthProvider so a successful save can refresh the local profile
+  // cache without firing a second API round-trip.
+  AuthProvider? _auth;
+  void attachAuth(AuthProvider auth) => _auth = auth;
 
   final Map<String, dynamic> _answers = {};
 
@@ -40,6 +47,7 @@ class OnboardingProvider extends ChangeNotifier {
   String get currentSpokenText => _currentSpokenText;
   String get pendingAnswer => _pendingAnswer;
   double get soundLevel => _soundLevel;
+  String? get submissionError => _submissionError;
   Map<String, dynamic> get answers => _answers;
 
   Map<String, dynamic> get currentQuestion =>
@@ -300,7 +308,9 @@ class OnboardingProvider extends ChangeNotifier {
 
   /// Final submission to backend API
   Future<bool> completeOnboarding([AuthProvider? authProvider]) async {
+    final auth = authProvider ?? _auth;
     _cancelSilenceTimer();
+    _submissionError = null;
     _state = OnboardingStepState.processing;
     notifyListeners();
 
@@ -308,19 +318,32 @@ class OnboardingProvider extends ChangeNotifier {
 
     try {
       final updatedProfile = await _apiService.updateProfile(_answers);
-      if (updatedProfile != null && authProvider != null) {
-        await authProvider.updateProfile(_answers);
+      if (updatedProfile == null) {
+        throw Exception('Profile update returned no data');
+      }
+      // Refresh local cache from the saved model (no extra API call).
+      if (auth != null) {
+        await auth.setProfileLocal(updatedProfile);
       }
       _state = OnboardingStepState.completed;
       notifyListeners();
-      await _tts.speak('बधाई हो! आपका प्रोफाइल सफलता से बन गया है। अब आप अपने हुनर की नौकरियां देख सकते हैं।');
+      await _tts.speak(
+          'बधाई हो! आपका प्रोफाइल सफलता से बन गया है। अब आप अपने हुनर की नौकरियां देख सकते हैं।');
       return true;
     } catch (e) {
-      _state = OnboardingStepState.completed;
+      // Surface the failure instead of pretending success and losing answers.
+      _submissionError =
+          'प्रोफ़ाइल सेव नहीं हो पाई। कृपया इंटरनेट जाँचकर दोबारा कोशिश करें।';
+      _state = OnboardingStepState.failed;
       notifyListeners();
-      return true;
+      await _tts.speak(
+          'माफ़ कीजिए, प्रोफ़ाइल सेव नहीं हो पाई। कृपया दोबारा कोशिश करें।');
+      return false;
     }
   }
+
+  /// Retry the final submission after a failure (answers are preserved).
+  Future<bool> retrySubmission() => completeOnboarding();
 
   void stop() {
     _isAutoFlowActive = false;

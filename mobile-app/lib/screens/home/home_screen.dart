@@ -7,7 +7,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/job_provider.dart';
 import '../../services/stt_service.dart';
 import '../../widgets/job_card.dart';
-import '../../widgets/language_selector.dart';
 import '../../widgets/voice_confirmation_dialog.dart';
 import '../applications/applications_screen.dart';
 import '../jobs/job_detail_screen.dart';
@@ -118,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.1),
+                color: AppTheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.work_outline_rounded,
@@ -135,12 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12.0),
-            child: LanguageSelector(),
-          ),
-        ],
       ),
       body: SafeArea(child: pages[_currentIndex]),
       bottomNavigationBar: BottomNavigationBar(
@@ -253,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
