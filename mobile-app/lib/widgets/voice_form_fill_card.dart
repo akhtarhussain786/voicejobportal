@@ -3,7 +3,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/voice_form_parser.dart';
 import '../services/stt_service.dart';
-import 'voice_mic_button.dart';
 
 class VoiceFormFillCard extends StatefulWidget {
   final ValueChanged<VoiceFormFields> onFieldsExtracted;
@@ -218,9 +217,8 @@ class _VoiceFormFillCardState extends State<VoiceFormFillCard> {
           // Mic Button + Status / Live Transcript
           Row(
             children: [
-              VoiceMicButton(
+              _AnimatedMicButton(
                 isListening: _isListening,
-                soundLevel: _soundLevel,
                 size: 56,
                 onTap: _toggleListening,
               ),
@@ -379,6 +377,83 @@ class _VoiceFormFillCardState extends State<VoiceFormFillCard> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AnimatedMicButton extends StatefulWidget {
+  final bool isListening;
+  final VoidCallback onTap;
+  final double size;
+
+  const _AnimatedMicButton({
+    required this.isListening,
+    required this.onTap,
+    this.size = 56,
+  });
+
+  @override
+  State<_AnimatedMicButton> createState() => _AnimatedMicButtonState();
+}
+
+class _AnimatedMicButtonState extends State<_AnimatedMicButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final scale =
+              widget.isListening ? 1.0 + (_controller.value * 0.14) : 1.0;
+          return Transform.scale(
+            scale: scale,
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: widget.isListening ? AppTheme.error : AppTheme.secondary,
+                boxShadow: [
+                  BoxShadow(
+                    color: (widget.isListening
+                            ? AppTheme.error
+                            : AppTheme.secondary)
+                        .withOpacity(0.35),
+                    blurRadius: widget.isListening ? 18 : 8,
+                    spreadRadius: widget.isListening ? 4 : 1,
+                  ),
+                ],
+              ),
+              child: Icon(
+                widget.isListening
+                    ? Icons.graphic_eq_rounded
+                    : Icons.mic_rounded,
+                color: Colors.white,
+                size: widget.size * 0.5,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
